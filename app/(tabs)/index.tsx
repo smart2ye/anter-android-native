@@ -1,65 +1,148 @@
-import { ScrollView, Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, Alert, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { apiRequest } from "@/src/lib/api";
+import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
 
-function SectionTitle({ title, action }: { title: string; action?: string }) {
-  return (
-    <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-      <Text style={{ color: theme.colors.text, fontSize: 18, fontWeight: "900" }}>{title}</Text>
-      {action ? <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: "800" }}>{action}</Text> : null}
-    </View>
-  );
+type Person = { id: number; username: string; name: string; avatar?: string };
+type Post = { id: number; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean };
+type Story = { id: number; caption?: string; media_url?: string; viewed?: boolean; expires_at?: string };
+type StoryUser = { user: Person; stories: Story[] };
+type Comment = { id: number; content: string; author: Person; createdAt: string };
+
+function Avatar({ person, size = 42 }: { person?: Person; size?: number }) {
+  const uri = person?.avatar ? (person.avatar.startsWith("http") ? person.avatar : API_ORIGIN + person.avatar) : "";
+  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.colors.primarySoft, borderColor: theme.colors.border, borderWidth: 1, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+    {uri ? <Image source={{ uri }} style={{ width: size, height: size }} /> : <Text style={{ color: theme.colors.primary, fontWeight: "900" }}>{(person?.name || person?.username || "أ").slice(0, 1)}</Text>}
+  </View>;
 }
 
 export default function HomeScreen() {
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [stories, setStories] = useState<StoryUser[]>([]);
+  const [draft, setDraft] = useState("");
+  const [commentDraft, setCommentDraft] = useState("");
+  const [commenting, setCommenting] = useState<number | null>(null);
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [publishing, setPublishing] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const [feed, storyFeed] = await Promise.all([
+        apiRequest<{ posts: Post[] }>("/feed"),
+        apiRequest<{ users: StoryUser[] }>("/stories"),
+      ]);
+      setPosts(feed.posts || []);
+      setStories(storyFeed.users || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "تعذر تحميل الخلاصة.");
+    } finally { setLoading(false); }
+  }, []);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  async function publish() {
+    if (!draft.trim() || publishing) return;
+    setPublishing(true);
+    try {
+      const result = await apiRequest<{ message: string; pendingReview?: boolean }>("/posts", { method: "POST", body: JSON.stringify({ content: draft.trim() }) });
+      setDraft("");
+      Alert.alert("أنتر", result.message);
+      await load();
+    } catch (e) { Alert.alert("تعذر النشر", e instanceof Error ? e.message : "حاول مرة أخرى."); }
+    finally { setPublishing(false); }
+  }
+
+  async function toggleLike(post: Post) {
+    try {
+      const result = await apiRequest<{ liked: boolean; likeCount: number }>(`/posts/${post.id}/like`, { method: "POST", body: JSON.stringify({ reaction: "like" }) });
+      setPosts(old => old.map(p => p.id === post.id ? { ...p, liked: result.liked, likeCount: result.likeCount } : p));
+    } catch (e) { Alert.alert("التفاعل", e instanceof Error ? e.message : "تعذر تسجيل الإعجاب."); }
+  }
+
+  async function openComments(post: Post) {
+    setCommenting(post.id);
+    setCommentDraft("");
+    try {
+      const result = await apiRequest<{ comments: Comment[] }>(`/posts/${post.id}/comments`);
+      setComments(result.comments || []);
+    } catch (e) { Alert.alert("التعليقات", e instanceof Error ? e.message : "تعذر تحميل التعليقات."); }
+  }
+
+  async function sendComment() {
+    if (commenting === null || !commentDraft.trim()) return;
+    try {
+      const result = await apiRequest<{ comments: Comment[] }>(`/posts/${commenting}/comments`, { method: "POST", body: JSON.stringify({ content: commentDraft.trim() }) });
+      setComments(result.comments || []);
+      setCommentDraft("");
+      setPosts(old => old.map(p => p.id === commenting ? { ...p, commentCount: result.commentCount } : p));
+    } catch (e) { Alert.alert("التعليق", e instanceof Error ? e.message : "تعذر إرسال التعليق."); }
+  }
+
+  async function openStory(item: StoryUser) {
+    const story = item.stories.find(s => !s.viewed) || item.stories[0];
+    if (!story) return;
+    try {
+      await apiRequest(`/stories/${story.id}/view`, { method: "POST" });
+      Alert.alert(item.user.name || item.user.username, story.caption || "تم تسجيل مشاهدة القصة.");
+      await load();
+    } catch (e) { Alert.alert("القصص", e instanceof Error ? e.message : "تعذر فتح القصة."); }
+  }
+
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 54, paddingBottom: 30 }}
-      showsVerticalScrollIndicator={false}
-    >
+    <ScrollView style={{ flex: 1, backgroundColor: theme.colors.background }} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 48, paddingBottom: 34 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme.colors.primary} />} showsVerticalScrollIndicator={false}>
       <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }}>
-        <View>
-          <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: "900", letterSpacing: 2, textAlign: "right" }}>ANTER • SOCIAL</Text>
-          <Text style={{ color: theme.colors.text, fontSize: 27, fontWeight: "900", textAlign: "right", marginTop: 5 }}>مساحتك، بطريقتك.</Text>
-        </View>
-        <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: theme.colors.primarySoft, borderWidth: 1, borderColor: theme.colors.border, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: theme.colors.primary, fontSize: 22, fontWeight: "900" }}>A</Text>
-        </View>
+        <View><Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: "900", letterSpacing: 2, textAlign: "right" }}>ANTER • SOCIAL</Text><Text style={{ color: theme.colors.text, fontSize: 27, fontWeight: "900", textAlign: "right", marginTop: 5 }}>مساحتك، بطريقتك.</Text></View>
+        <View style={{ width: 48, height: 48 }}><Image source={{ uri: API_ORIGIN + "/static/img/logo.png" }} style={{ width: 48, height: 48 }} resizeMode="contain" /></View>
       </View>
 
-      <View style={{ marginTop: 22, backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 18, padding: 15 }}>
-        <Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 13 }}>مرحباً بك في أنتر 👋</Text>
-        <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 16, fontWeight: "800", marginTop: 5 }}>مساحة تجمعك بمن يهمّك.</Text>
-        <Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 12, lineHeight: 20, marginTop: 5 }}>تابع اللحظات والأفكار الجديدة، وابقَ قريباً من مجتمعك.</Text>
+      <View style={{ marginTop: 20, padding: 14, borderRadius: 18, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }}>
+        <Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900", marginBottom: 9 }}>شارك ما يدور في بالك</Text>
+        <TextInput value={draft} onChangeText={setDraft} multiline maxLength={2000} placeholder="اكتب منشورًا جديدًا..." placeholderTextColor={theme.colors.muted} textAlign="right" style={{ color: theme.colors.text, minHeight: 74, textAlignVertical: "top", padding: 10, backgroundColor: theme.colors.background, borderRadius: 12 }} />
+        <Pressable onPress={publish} disabled={!draft.trim() || publishing} style={{ marginTop: 10, backgroundColor: theme.colors.primary, borderRadius: 12, padding: 12, alignItems: "center", opacity: !draft.trim() || publishing ? 0.55 : 1 }}>
+          {publishing ? <ActivityIndicator color={theme.colors.background} /> : <Text style={{ color: theme.colors.background, fontWeight: "900" }}>نشر المنشور</Text>}
+        </Pressable>
       </View>
 
-      <View style={{ marginTop: 27 }}>
-        <SectionTitle title="القصص" action="لحظات تختفي بعد وقت" />
-        <View style={{ flexDirection: "row-reverse", alignItems: "center", backgroundColor: theme.colors.surface, borderRadius: 18, borderWidth: 1, borderColor: theme.colors.border, padding: 14 }}>
-          <View style={{ width: 54, height: 54, borderRadius: 27, borderWidth: 2, borderColor: theme.colors.primary, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.primarySoft }}>
-            <Text style={{ color: theme.colors.primary, fontSize: 25, fontWeight: "500" }}>＋</Text>
-          </View>
-          <View style={{ flex: 1, marginRight: 12 }}>
-            <Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "800", fontSize: 14 }}>مساحة القصص جاهزة</Text>
-            <Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 12, lineHeight: 19, marginTop: 4 }}>ستظهر قصصك وقصص الأصدقاء هنا عند تفعيل ربط القصص بالخادم.</Text>
-          </View>
-        </View>
+      <View style={{ marginTop: 25 }}>
+        <Text style={{ color: theme.colors.text, fontSize: 19, fontWeight: "900", textAlign: "right", marginBottom: 12 }}>القصص</Text>
+        {stories.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, flexDirection: "row-reverse" }}>
+          {stories.map(item => <Pressable key={item.user.id} onPress={() => openStory(item)} style={{ width: 82, alignItems: "center" }}>
+            <View style={{ padding: 3, borderRadius: 40, borderWidth: 2, borderColor: item.stories.some(s => !s.viewed) ? theme.colors.primary : theme.colors.border }}><Avatar person={item.user} size={58} /></View>
+            <Text numberOfLines={1} style={{ color: theme.colors.text, fontSize: 11, marginTop: 6 }}>{item.user.name || item.user.username}</Text>
+            <Text style={{ color: theme.colors.muted, fontSize: 10 }}>{item.stories.length} قصة</Text>
+          </Pressable>)}
+        </ScrollView> : <Text style={{ color: theme.colors.muted, textAlign: "right", backgroundColor: theme.colors.surface, padding: 16, borderRadius: 14 }}>لا توجد قصص نشطة من حسابات تتابعها حاليًا.</Text>}
       </View>
 
       <View style={{ marginTop: 27 }}>
-        <SectionTitle title="آخر المنشورات" action="الخلاصة" />
-        <View style={{ backgroundColor: theme.colors.surface, borderRadius: 22, borderWidth: 1, borderColor: theme.colors.border, padding: 22, alignItems: "center" }}>
-          <View style={{ width: 66, height: 66, borderRadius: 22, backgroundColor: theme.colors.surfaceRaised, alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
-            <Text style={{ color: theme.colors.primary, fontSize: 30 }}>✦</Text>
+        <Text style={{ color: theme.colors.text, fontSize: 19, fontWeight: "900", textAlign: "right", marginBottom: 12 }}>آخر المنشورات</Text>
+        {!!error && <Text style={{ color: theme.colors.danger, textAlign: "right", marginBottom: 10 }}>{error}</Text>}
+        {loading && !posts.length ? <ActivityIndicator color={theme.colors.primary} /> : null}
+        {!loading && !posts.length ? <View style={{ backgroundColor: theme.colors.surface, borderRadius: 18, borderWidth: 1, borderColor: theme.colors.border, padding: 22 }}><Text style={{ color: theme.colors.text, textAlign: "center", fontWeight: "900", fontSize: 17 }}>ابدأ الحكاية الأولى</Text><Text style={{ color: theme.colors.muted, textAlign: "center", marginTop: 8, lineHeight: 22 }}>لا توجد منشورات من الحسابات التي تتابعها بعد. يمكنك نشر أول منشور من الأعلى.</Text></View> : null}
+        {posts.map(post => <View key={post.id} style={{ backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 18, padding: 14, marginBottom: 12 }}>
+          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10 }}>
+            <Avatar person={post.author} size={42} />
+            <View style={{ flex: 1 }}><Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900" }}>{post.author.name}</Text><Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 11 }}>@{post.author.username}</Text></View>
           </View>
-          <Text style={{ color: theme.colors.text, fontSize: 17, fontWeight: "900", textAlign: "center" }}>هنا تبدأ الحكايات</Text>
-          <Text style={{ color: theme.colors.muted, fontSize: 13, textAlign: "center", lineHeight: 22, marginTop: 8 }}>الخلاصة الاجتماعية بانتظار ربط واجهة المنشورات المعتمدة. لن نعرض منشورات وهمية أو تفاعلات غير حقيقية.</Text>
-          <View style={{ alignSelf: "stretch", height: 1, backgroundColor: theme.colors.border, marginVertical: 17 }} />
-          <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: "800", textAlign: "center" }}>ANTER · أكثر من مجرد شبكة اجتماعية</Text>
-        </View>
+          <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 15, lineHeight: 25, marginTop: 13 }}>{post.content}</Text>
+          <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 12 }} />
+          <View style={{ flexDirection: "row-reverse", gap: 22 }}>
+            <Pressable onPress={() => toggleLike(post)}><Text style={{ color: post.liked ? theme.colors.primary : theme.colors.muted, fontWeight: "800" }}>{post.liked ? "♥" : "♡"} {post.likeCount}</Text></Pressable>
+            <Pressable onPress={() => openComments(post)}><Text style={{ color: theme.colors.primary, fontWeight: "800" }}>التعليقات {post.commentCount}</Text></Pressable>
+          </View>
+          {commenting === post.id ? <View style={{ marginTop: 12 }}>
+            {comments.map(c => <View key={c.id} style={{ paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}><Text style={{ color: theme.colors.primary, textAlign: "right", fontWeight: "800" }}>{c.author.name}</Text><Text style={{ color: theme.colors.text, textAlign: "right", marginTop: 3 }}>{c.content}</Text></View>)}
+            <TextInput value={commentDraft} onChangeText={setCommentDraft} placeholder="اكتب تعليقك..." placeholderTextColor={theme.colors.muted} textAlign="right" style={{ color: theme.colors.text, marginTop: 10, padding: 10, backgroundColor: theme.colors.background, borderRadius: 10 }} />
+            <View style={{ flexDirection: "row-reverse", gap: 12, marginTop: 8 }}><Pressable onPress={sendComment}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>إرسال</Text></Pressable><Pressable onPress={() => setCommenting(null)}><Text style={{ color: theme.colors.muted }}>إغلاق</Text></Pressable></View>
+          </View> : null}
+        </View>)}
       </View>
-
-      <Text style={{ color: theme.colors.muted, fontSize: 11, textAlign: "center", marginTop: 25 }}>صُمّم ليكون مكانك الأقرب ✨</Text>
+      <Text style={{ color: theme.colors.muted, fontSize: 11, textAlign: "center", marginTop: 10 }}>ANTER · أكثر من مجرد شبكة اجتماعية</Text>
     </ScrollView>
   );
 }
