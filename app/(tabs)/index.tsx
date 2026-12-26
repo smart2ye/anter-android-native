@@ -1,12 +1,12 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
 
 type Person = { id: number; username: string; name: string; avatar?: string };
-type Post = { id: number; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean };
+type Post = { id: number; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean; imageUrl?: string };
 type Story = { id: number; caption?: string; media_url?: string; viewed?: boolean; expires_at?: string };
 type StoryUser = { user: Person; stories: Story[] };
 type Comment = { id: number; content: string; author: Person; createdAt: string };
@@ -25,6 +25,7 @@ export default function HomeScreen() {
   const [commentDraft, setCommentDraft] = useState("");
   const [commenting, setCommenting] = useState<number | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
+  const [activeStory, setActiveStory] = useState<{ story: Story; user: Person } | null>(null);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
@@ -88,7 +89,7 @@ export default function HomeScreen() {
     if (!story) return;
     try {
       await apiRequest(`/stories/${story.id}/view`, { method: "POST" });
-      Alert.alert(item.user.name || item.user.username, story.caption || "تم تسجيل مشاهدة القصة.");
+      setActiveStory({ story, user: item.user });
       await load();
     } catch (e) { Alert.alert("القصص", e instanceof Error ? e.message : "تعذر فتح القصة."); }
   }
@@ -130,6 +131,7 @@ export default function HomeScreen() {
             <View style={{ flex: 1 }}><Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900" }}>{post.author.name}</Text><Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 11 }}>@{post.author.username}</Text></View>
           </View>
           <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 15, lineHeight: 25, marginTop: 13 }}>{post.content}</Text>
+          {post.imageUrl ? <Image source={{ uri: post.imageUrl.startsWith("http") ? post.imageUrl : API_ORIGIN + post.imageUrl }} resizeMode="cover" style={{ width: "100%", height: 220, borderRadius: 14, marginTop: 12, backgroundColor: theme.colors.surfaceRaised }} /> : null}
           <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 12 }} />
           <View style={{ flexDirection: "row-reverse", gap: 22 }}>
             <Pressable onPress={() => toggleLike(post)}><Text style={{ color: post.liked ? theme.colors.primary : theme.colors.muted, fontWeight: "800" }}>{post.liked ? "♥" : "♡"} {post.likeCount}</Text></Pressable>
@@ -144,5 +146,23 @@ export default function HomeScreen() {
       </View>
       <Text style={{ color: theme.colors.muted, fontSize: 11, textAlign: "center", marginTop: 10 }}>ANTER · أكثر من مجرد شبكة اجتماعية</Text>
     </ScrollView>
+    <Modal visible={!!activeStory} transparent animationType="fade" onRequestClose={() => setActiveStory(null)}>
+      <View style={{ flex: 1, backgroundColor: "#020617", justifyContent: "center", padding: 20 }}>
+        <View style={{ flexDirection: "row-reverse", alignItems: "center", marginBottom: 16 }}>
+          <Avatar person={activeStory?.user} />
+          <Text style={{ color: "#FFFFFF", flex: 1, textAlign: "right", marginRight: 10, fontWeight: "900" }}>{activeStory?.user.name}</Text>
+          <Pressable onPress={() => setActiveStory(null)}><Text style={{ color: "#FFFFFF", fontSize: 24 }}>×</Text></Pressable>
+        </View>
+        {activeStory?.story.media_url ? <Image source={{ uri: activeStory.story.media_url.startsWith("http") ? activeStory.story.media_url : API_ORIGIN + activeStory.story.media_url }} resizeMode="contain" style={{ width: "100%", height: "70%", borderRadius: 18 }} /> : null}
+        {!!activeStory?.story.caption && <Text style={{ color: "#FFFFFF", textAlign: "center", fontSize: 16, marginTop: 16 }}>{activeStory.story.caption}</Text>}
+        <View style={{ flexDirection: "row", justifyContent: "center", gap: 22, marginTop: 18 }}>
+          {["like", "love", "fire"].map(reaction => <Pressable key={reaction} onPress={async () => {
+            if (!activeStory) return;
+            try { await apiRequest("/stories/" + activeStory.story.id + "/react", { method: "POST", body: JSON.stringify({ reaction_type: reaction }) }); Alert.alert("أنتر", "تم تسجيل تفاعلك."); }
+            catch (e) { Alert.alert("التفاعل", e instanceof Error ? e.message : "تعذر تسجيل التفاعل."); }
+          }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>{reaction === "like" ? "👍" : reaction === "love" ? "❤️" : "🔥"}</Text></Pressable>)}
+        </View>
+      </View>
+    </Modal>
   );
 }
