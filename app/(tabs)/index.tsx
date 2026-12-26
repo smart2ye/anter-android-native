@@ -77,7 +77,7 @@ export default function HomeScreen() {
   async function sendComment() {
     if (commenting === null || !commentDraft.trim()) return;
     try {
-      const result = await apiRequest<{ comments: Comment[] }>(`/posts/${commenting}/comments`, { method: "POST", body: JSON.stringify({ content: commentDraft.trim() }) });
+      const result = await apiRequest<{ comments: Comment[]; commentCount: number }>(`/posts/${commenting}/comments`, { method: "POST", body: JSON.stringify({ content: commentDraft.trim() }) });
       setComments(result.comments || []);
       setCommentDraft("");
       setPosts(old => old.map(p => p.id === commenting ? { ...p, commentCount: result.commentCount } : p));
