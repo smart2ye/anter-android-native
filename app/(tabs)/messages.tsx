@@ -17,6 +17,7 @@ export default function MessagesScreen() {
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
+    setLoading(true);
     setError("");
     try {
       const result = await apiRequest<{ conversations: ConversationRow[] }>("/conversations");
@@ -33,9 +34,8 @@ export default function MessagesScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: 58, paddingHorizontal: 18 }}>
       <Text style={{ color: theme.colors.text, fontSize: 28, fontWeight: "900", textAlign: "right", marginBottom: 18 }}>الرسائل</Text>
-      {loading ? <ActivityIndicator color={theme.colors.primary} /> : null}
       {!!error && <Text style={{ color: theme.colors.danger, textAlign: "right", marginBottom: 12 }}>{error}</Text>}
-      <FlatList data={items} keyExtractor={item => String(item.user.id)} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme.colors.primary} />} ListEmptyComponent={!loading ? <Text style={{ color: theme.colors.muted, textAlign: "center", marginTop: 36 }}>لا توجد محادثات لعرضها حالياً.</Text> : null} renderItem={({ item }) => (
+      <FlatList data={items} keyExtractor={item => String(item.user.id)} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme.colors.primary} />} ListEmptyComponent={loading ? <ActivityIndicator color={theme.colors.primary} /> : <Text style={{ color: theme.colors.muted, textAlign: "center", marginTop: 36 }}>لا توجد محادثات لعرضها حالياً.</Text>} renderItem={({ item }) => (
         <Pressable onPress={() => router.push({ pathname: "/chat/[username]", params: { username: item.user.username } })} style={{ backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 10 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "800", fontSize: 16 }}>{item.user.name || item.user.username}</Text>
