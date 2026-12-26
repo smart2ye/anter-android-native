@@ -31,6 +31,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Download official ANTER app icon
+        run: |
+          mkdir -p assets
+          curl -fL --retry 3 --retry-delay 2 'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiuYB5Zn-oRO8WXApU-HmcRI1MM0CxL3hMhlGo0u6Xm_yczOrfbZ0xmxRAG5Bs_vsYnM9CmCbfia_hSnGJLw3FFZQPgYXfnq4vGQYaSej9ew9nb0qaIvFgiWjYVVNGGukv-NAlmENBxz9zCBL9QM_zqSNSnPlK5X0FOHZLpaIO5lBYmS9RBO87XHF8TTGA/s1600-rw/logo-512.png' -o assets/anter-icon.png
+          file assets/anter-icon.png
+
       - name: Free unused runner disk space
         run: |
           sudo rm -rf /usr/share/dotnet
