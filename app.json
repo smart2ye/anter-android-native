@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "أنتر",
+    "slug": "anter-android-native",
+    "scheme": "anter",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.smart2ye.anter",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#080D2D"
+      },
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-secure-store", { "configureAndroidBackup": true }]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
