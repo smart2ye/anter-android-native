@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { session } from "@/src/lib/session";
@@ -38,9 +38,7 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: theme.colors.background }}>
       <View style={{ alignItems: "center", marginBottom: 38 }}>
-        <View style={{ width: 76, height: 76, borderRadius: 24, backgroundColor: theme.colors.surfaceRaised, borderWidth: 1, borderColor: theme.colors.primary, alignItems: "center", justifyContent: "center", marginBottom: 18 }}>
-          <Text style={{ color: theme.colors.primary, fontSize: 34, fontWeight: "900" }}>A</Text>
-        </View>
+        <Image source={{ uri: "https://anter-1.onrender.com/static/img/logo.png" }} resizeMode="contain" style={{ width: 88, height: 88, marginBottom: 16 }} />
         <Text style={{ color: theme.colors.text, fontSize: 34, fontWeight: "900" }}>أنتر</Text>
         <Text style={{ color: theme.colors.muted, fontSize: 14, marginTop: 8 }}>أكثر من مجرد شبكة اجتماعية</Text>
       </View>
