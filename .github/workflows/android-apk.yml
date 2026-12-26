@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   build-apk:
-    name: Build installable debug APK
+    name: Build standalone release APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -64,12 +64,12 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --max-workers=2 -PreactNativeArchitectures=armeabi-v7a,arm64-v8a assembleDebug
+          ./gradlew --no-daemon --max-workers=2 -PreactNativeArchitectures=armeabi-v7a,arm64-v8a assembleRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ANTER-Android-debug-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: ANTER-Android-release-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
