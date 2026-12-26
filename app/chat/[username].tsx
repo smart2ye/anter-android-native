@@ -41,7 +41,7 @@ export default function ChatScreen() {
     setSending(true);
     setError("");
     try {
-      const result = await apiRequest<{ message: Message }> `/conversations/${encodeURIComponent(username)}/messages`, {
+      const result = await apiRequest<{ message: Message }>(`/conversations/${encodeURIComponent(username)}/messages`, {
         method: "POST",
         body: JSON.stringify({ content }),
       });
