@@ -11,16 +11,23 @@
       "package": "com.smart2ye.anter",
       "versionCode": 1,
       "adaptiveIcon": {
+        "foregroundImage": "assets/anter-icon.png",
         "backgroundColor": "#080D2D"
       },
       "edgeToEdgeEnabled": true
     },
     "plugins": [
       "expo-router",
-      ["expo-secure-store", { "configureAndroidBackup": true }]
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "icon": "assets/anter-icon.png"
   }
 }
