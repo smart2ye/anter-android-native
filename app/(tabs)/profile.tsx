@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
 import { apiRequest, AnterUser } from "@/src/lib/api";
 import { session } from "@/src/lib/session";
 import { theme } from "@/src/theme";
+import { API_ORIGIN } from "@/src/lib/config";
 
 export default function ProfileScreen() {
   const [user, setUser] = useState<AnterUser | null>(null);
@@ -27,6 +28,11 @@ export default function ProfileScreen() {
       <Text style={{ color: theme.colors.text, fontSize: 28, fontWeight: "900", textAlign: "right", marginBottom: 24 }}>حسابي</Text>
       {!user && !error ? <ActivityIndicator color={theme.colors.primary} /> : null}
       {user ? <>
+        <View style={{ alignItems: "center", marginBottom: 18 }}>
+          <View style={{ width: 92, height: 92, borderRadius: 46, overflow: "hidden", backgroundColor: theme.colors.primarySoft, borderWidth: 2, borderColor: theme.colors.primary, alignItems: "center", justifyContent: "center" }}>
+            {user.avatar ? <Image source={{ uri: user.avatar.startsWith("http") ? user.avatar : API_ORIGIN + user.avatar }} style={{ width: 92, height: 92 }} /> : <Text style={{ color: theme.colors.primary, fontSize: 34, fontWeight: "900" }}>{(user.name || user.username).slice(0, 1)}</Text>}
+          </View>
+        </View>
         <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 22, fontWeight: "800" }}>{user.name}</Text>
         <Text style={{ color: theme.colors.primary, textAlign: "right", marginTop: 6 }}>@{user.username}</Text>
         {!!user.bio && <Text style={{ color: theme.colors.muted, textAlign: "right", marginTop: 14 }}>{user.bio}</Text>}
