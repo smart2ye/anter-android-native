@@ -70,7 +70,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Install Expo native permission modules
-        run: npx expo install expo-image-picker expo-camera expo-location expo-contacts expo-notifications
+        run: npm_config_legacy_peer_deps=true npx expo install expo-image-picker expo-camera expo-location expo-contacts expo-notifications
 
       - name: Verify Expo dependencies
         run: npx expo install --check
