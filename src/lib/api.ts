@@ -6,11 +6,12 @@ type ApiOptions = RequestInit & { authenticated?: boolean };
 export async function apiRequest<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const { authenticated = true, headers, ...init } = options;
   const token = authenticated ? await session.getToken() : null;
+  const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       Accept: "application/json",
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...(init.body && !isFormData ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     },
