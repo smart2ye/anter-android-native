@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
 import { apiRequest, AnterUser } from "@/src/lib/api";
 import { session } from "@/src/lib/session";
@@ -14,6 +14,13 @@ export default function ProfileScreen() {
   useEffect(() => {
     apiRequest<{ user: AnterUser }>("/me").then(r => setUser(r.user)).catch(e => setError(e instanceof Error ? e.message : "تعذر تحميل الحساب."));
   }, []);
+
+  async function requestVerification() {
+    try {
+      const result = await apiRequest<{ message: string }>("/settings/email/verify/request", { method: "POST" });
+      Alert.alert("تأكيد الحساب", result.message);
+    } catch (e) { Alert.alert("تأكيد الحساب", e instanceof Error ? e.message : "تعذر إرسال الطلب."); }
+  }
 
   async function logout() {
     setBusy(true);
@@ -36,6 +43,7 @@ export default function ProfileScreen() {
         <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 22, fontWeight: "800" }}>{user.name}</Text>
         <Text style={{ color: theme.colors.primary, textAlign: "right", marginTop: 6 }}>@{user.username}</Text>
         <Text style={{ color: user.emailVerified ? theme.colors.success : theme.colors.muted, textAlign: "right", marginTop: 8, fontSize: 12 }}>{user.emailVerified ? "البريد الإلكتروني مؤكّد" : "البريد الإلكتروني بانتظار التأكيد"}</Text>
+        {!user.emailVerified ? <Pressable onPress={requestVerification} style={{ alignSelf: "flex-end", paddingVertical: 8 }}><Text style={{ color: theme.colors.primary, fontWeight: "800", fontSize: 12 }}>طلب تأكيد الحساب</Text></Pressable> : null}
         {!!user.bio && <Text style={{ color: theme.colors.muted, textAlign: "right", marginTop: 14 }}>{user.bio}</Text>}
       </> : null}
       {!!error && <Text style={{ color: theme.colors.danger, textAlign: "right" }}>{error}</Text>}
