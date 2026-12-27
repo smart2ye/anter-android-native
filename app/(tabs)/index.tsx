@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Image, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import { apiRequest } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
@@ -22,6 +23,7 @@ export default function HomeScreen() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [stories, setStories] = useState<StoryUser[]>([]);
   const [draft, setDraft] = useState("");
+  const [selectedImage, setSelectedImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [storyDraft, setStoryDraft] = useState("");
   const [storyPublishing, setStoryPublishing] = useState(false);
   const [commentDraft, setCommentDraft] = useState("");
@@ -48,12 +50,38 @@ export default function HomeScreen() {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
+  async function pickPostImage() {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        quality: 0.85,
+      });
+      if (!result.canceled && result.assets?.[0]) setSelectedImage(result.assets[0]);
+    } catch (e) {
+      Alert.alert("اختيار الصورة", e instanceof Error ? e.message : "تعذر فتح معرض الصور.");
+    }
+  }
+
   async function publish() {
-    if (!draft.trim() || publishing) return;
+    if ((!draft.trim() && !selectedImage) || publishing) return;
     setPublishing(true);
     try {
-      const result = await apiRequest<{ message: string; pendingReview?: boolean }>("/posts", { method: "POST", body: JSON.stringify({ content: draft.trim() }) });
+      let result: { message: string };
+      if (selectedImage) {
+        const form = new FormData();
+        form.append("content", draft.trim());
+        form.append("image", {
+          uri: selectedImage.uri,
+          name: selectedImage.fileName || "anter-post.jpg",
+          type: selectedImage.mimeType || "image/jpeg",
+        } as any);
+        result = await apiRequest<{ message: string }>("/posts", { method: "POST", body: form });
+      } else {
+        result = await apiRequest<{ message: string }>("/posts", { method: "POST", body: JSON.stringify({ content: draft.trim() }) });
+      }
       setDraft("");
+      setSelectedImage(null);
       Alert.alert("أنتر", result.message);
       await load();
     } catch (e) { Alert.alert("تعذر النشر", e instanceof Error ? e.message : "حاول مرة أخرى."); }
@@ -119,9 +147,18 @@ export default function HomeScreen() {
       <View style={{ marginTop: 20, padding: 14, borderRadius: 18, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }}>
         <Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900", marginBottom: 9 }}>شارك ما يدور في بالك</Text>
         <TextInput value={draft} onChangeText={setDraft} multiline maxLength={2000} placeholder="اكتب منشورًا جديدًا..." placeholderTextColor={theme.colors.muted} textAlign="right" style={{ color: theme.colors.text, minHeight: 74, textAlignVertical: "top", padding: 10, backgroundColor: theme.colors.background, borderRadius: 12 }} />
-        <Pressable onPress={publish} disabled={!draft.trim() || publishing} style={{ marginTop: 10, backgroundColor: theme.colors.primary, borderRadius: 12, padding: 12, alignItems: "center", opacity: !draft.trim() || publishing ? 0.55 : 1 }}>
-          {publishing ? <ActivityIndicator color={theme.colors.background} /> : <Text style={{ color: theme.colors.background, fontWeight: "900" }}>نشر المنشور</Text>}
-        </Pressable>
+        {selectedImage ? <View style={{ marginTop: 10 }}>
+          <Image source={{ uri: selectedImage.uri }} resizeMode="cover" style={{ width: "100%", height: 190, borderRadius: 12 }} />
+          <Pressable onPress={() => setSelectedImage(null)} style={{ alignSelf: "flex-end", paddingVertical: 8 }}><Text style={{ color: theme.colors.danger, fontWeight: "800" }}>إزالة الصورة ×</Text></Pressable>
+        </View> : null}
+        <View style={{ flexDirection: "row-reverse", gap: 10, marginTop: 10 }}>
+          <Pressable onPress={pickPostImage} style={{ flex: 1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, padding: 12, alignItems: "center" }}>
+            <Text style={{ color: theme.colors.primary, fontWeight: "900" }}>＋ إضافة صورة</Text>
+          </Pressable>
+          <Pressable onPress={publish} disabled={(!draft.trim() && !selectedImage) || publishing} style={{ flex: 1, backgroundColor: theme.colors.primary, borderRadius: 12, padding: 12, alignItems: "center", opacity: (!draft.trim() && !selectedImage) || publishing ? 0.55 : 1 }}>
+            {publishing ? <ActivityIndicator color={theme.colors.background} /> : <Text style={{ color: theme.colors.background, fontWeight: "900" }}>نشر المنشور</Text>}
+          </Pressable>
+        </View>
       </View>
 
       <View style={{ marginTop: 25 }}>
@@ -148,8 +185,8 @@ export default function HomeScreen() {
         {!loading && !posts.length ? <View style={{ backgroundColor: theme.colors.surface, borderRadius: 18, borderWidth: 1, borderColor: theme.colors.border, padding: 22 }}><Text style={{ color: theme.colors.text, textAlign: "center", fontWeight: "900", fontSize: 17 }}>ابدأ الحكاية الأولى</Text><Text style={{ color: theme.colors.muted, textAlign: "center", marginTop: 8, lineHeight: 22 }}>لا توجد منشورات من الحسابات التي تتابعها بعد. يمكنك نشر أول منشور من الأعلى.</Text></View> : null}
         {posts.map(post => <View key={post.id} style={{ backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 18, padding: 14, marginBottom: 12 }}>
           <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10 }}>
-            <Avatar person={post.author} size={42} />
-            <View style={{ flex: 1 }}><Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900" }}>{post.author.name}</Text><Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 11 }}>@{post.author.username}</Text></View>
+            <Pressable onPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })}><Avatar person={post.author} size={42} /></Pressable>
+            <Pressable onPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })} style={{ flex: 1 }}><Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900" }}>{post.author.name}</Text><Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 11 }}>@{post.author.username}</Text></Pressable>
           </View>
           <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 15, lineHeight: 25, marginTop: 13 }}>{post.content}</Text>
           {post.imageUrl ? <Image source={{ uri: post.imageUrl.startsWith("http") ? post.imageUrl : API_ORIGIN + post.imageUrl }} resizeMode="cover" style={{ width: "100%", height: 220, borderRadius: 14, marginTop: 12, backgroundColor: theme.colors.surfaceRaised }} /> : null}
