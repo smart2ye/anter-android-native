@@ -22,6 +22,8 @@ export default function HomeScreen() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [stories, setStories] = useState<StoryUser[]>([]);
   const [draft, setDraft] = useState("");
+  const [storyDraft, setStoryDraft] = useState("");
+  const [storyPublishing, setStoryPublishing] = useState(false);
   const [commentDraft, setCommentDraft] = useState("");
   const [commenting, setCommenting] = useState<number | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -56,6 +58,18 @@ export default function HomeScreen() {
       await load();
     } catch (e) { Alert.alert("تعذر النشر", e instanceof Error ? e.message : "حاول مرة أخرى."); }
     finally { setPublishing(false); }
+  }
+
+  async function publishStory() {
+    if (!storyDraft.trim() || storyPublishing) return;
+    setStoryPublishing(true);
+    try {
+      await apiRequest("/stories", { method: "POST", body: JSON.stringify({ caption: storyDraft.trim() }) });
+      setStoryDraft("");
+      Alert.alert("أنتر", "تم نشر قصتك لمدة 24 ساعة.");
+      await load();
+    } catch (e) { Alert.alert("القصص", e instanceof Error ? e.message : "تعذر نشر القصة."); }
+    finally { setStoryPublishing(false); }
   }
 
   async function toggleLike(post: Post) {
@@ -112,6 +126,12 @@ export default function HomeScreen() {
 
       <View style={{ marginTop: 25 }}>
         <Text style={{ color: theme.colors.text, fontSize: 19, fontWeight: "900", textAlign: "right", marginBottom: 12 }}>القصص</Text>
+        <View style={{ backgroundColor: theme.colors.surface, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, padding: 12, marginBottom: 12 }}>
+          <TextInput value={storyDraft} onChangeText={setStoryDraft} maxLength={200} placeholder="اكتب قصة قصيرة تختفي بعد 24 ساعة..." placeholderTextColor={theme.colors.muted} textAlign="right" style={{ color: theme.colors.text, padding: 9 }} />
+          <Pressable onPress={publishStory} disabled={!storyDraft.trim() || storyPublishing} style={{ backgroundColor: theme.colors.primarySoft, borderRadius: 10, padding: 10, alignItems: "center", opacity: !storyDraft.trim() || storyPublishing ? 0.5 : 1 }}>
+            {storyPublishing ? <ActivityIndicator color={theme.colors.primary} /> : <Text style={{ color: theme.colors.primary, fontWeight: "900" }}>نشر قصة نصية</Text>}
+          </Pressable>
+        </View>
         {stories.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, flexDirection: "row-reverse" }}>
           {stories.map(item => <Pressable key={item.user.id} onPress={() => openStory(item)} style={{ width: 82, alignItems: "center" }}>
             <View style={{ padding: 3, borderRadius: 40, borderWidth: 2, borderColor: item.stories.some(s => !s.viewed) ? theme.colors.primary : theme.colors.border }}><Avatar person={item.user} size={58} /></View>
