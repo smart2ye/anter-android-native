@@ -34,6 +34,11 @@ export type AnterUser = {
   avatar?: string;
   bio?: string;
   isOnline?: boolean;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
+  isVerified?: boolean;
+  isFounder?: boolean;
+  isEarlyMember?: boolean;
 };
 
 export type Conversation = {
