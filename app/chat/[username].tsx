@@ -33,7 +33,11 @@ export default function ChatScreen() {
     }
   }, [username]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const refresh = setInterval(() => { void load(); }, 5000);
+    return () => clearInterval(refresh);
+  }, [load]);
 
   async function send() {
     const content = draft.trim();
