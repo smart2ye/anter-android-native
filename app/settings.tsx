@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, router } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { theme } from "@/src/theme";
 
@@ -58,6 +58,10 @@ export default function SettingsScreen(){
   <Text style={{color:colors.text,fontSize:27,fontWeight:"900",textAlign:"right",marginBottom:18}}>الإعدادات والخصوصية</Text>
   {loading?<ActivityIndicator color={colors.primary}/>:null}
   {!!error&&<Text style={{color:colors.danger,textAlign:"right",marginBottom:12}}>{error}</Text>}
+  <Pressable onPress={() => router.push("/permissions")} style={{backgroundColor:colors.primarySoft,borderColor:colors.primary,borderWidth:1,borderRadius:14,padding:15,marginBottom:12,flexDirection:"row-reverse",justifyContent:"space-between",alignItems:"center"}}>
+   <View style={{flex:1}}><Text style={{color:colors.primary,textAlign:"right",fontWeight:"900",fontSize:16}}>أذونات الهاتف</Text><Text style={{color:colors.muted,textAlign:"right",fontSize:12,marginTop:4}}>الكاميرا · الصور · جهات الاتصال · الموقع · الإشعارات</Text></View>
+   <Text style={{color:colors.primary,fontSize:20,fontWeight:"900"}}>‹</Text>
+  </Pressable>
   <View style={card}>
    <Text style={heading}>الخصوصية</Text>
    {choice("من يمكنه رؤية ملفك؟","profileVisibility",[{label:"الجميع",value:"public"},{label:"المتابعون",value:"followers"}])}
