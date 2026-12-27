@@ -12,6 +12,14 @@ type Story = { id: number; caption?: string; media_url?: string; viewed?: boolea
 type StoryUser = { user: Person; stories: Story[] };
 type Comment = { id: number; content: string; author: Person; createdAt: string };
 
+async function appendPickedImage(form: FormData, field: string, asset: ImagePicker.ImagePickerAsset, fallbackName: string) {
+  const response = await fetch(asset.uri);
+  if (!response.ok) throw new Error("تعذر قراءة الصورة المختارة من الجهاز.");
+  const blob = await response.blob();
+  if (!blob.size) throw new Error("ملف الصورة فارغ أو غير متاح.");
+  form.append(field, blob, asset.fileName || fallbackName);
+}
+
 function Avatar({ person, size = 42 }: { person?: Person; size?: number }) {
   const uri = person?.avatar ? (person.avatar.startsWith("http") ? person.avatar : API_ORIGIN + person.avatar) : "";
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.colors.primarySoft, borderColor: theme.colors.border, borderWidth: 1, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
@@ -53,15 +61,9 @@ export default function HomeScreen() {
 
   async function pickPostImage() {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        quality: 0.85,
-      });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, quality: 0.85 });
       if (!result.canceled && result.assets?.[0]) setSelectedImage(result.assets[0]);
-    } catch (e) {
-      Alert.alert("اختيار الصورة", e instanceof Error ? e.message : "تعذر فتح معرض الصور.");
-    }
+    } catch (e) { Alert.alert("اختيار الصورة", e instanceof Error ? e.message : "تعذر فتح معرض الصور."); }
   }
 
   async function publish() {
@@ -72,11 +74,7 @@ export default function HomeScreen() {
       if (selectedImage) {
         const form = new FormData();
         form.append("content", draft.trim());
-        form.append("image", {
-          uri: selectedImage.uri,
-          name: selectedImage.fileName || "anter-post.jpg",
-          type: selectedImage.mimeType || "image/jpeg",
-        } as any);
+        await appendPickedImage(form, "image", selectedImage, "anter-post.jpg");
         result = await apiRequest<{ message: string }>("/posts", { method: "POST", body: form });
       } else {
         result = await apiRequest<{ message: string }>("/posts", { method: "POST", body: JSON.stringify({ content: draft.trim() }) });
@@ -96,7 +94,7 @@ export default function HomeScreen() {
       if (selectedStoryImage) {
         const form = new FormData();
         form.append("caption", storyDraft.trim());
-        form.append("media", { uri: selectedStoryImage.uri, name: selectedStoryImage.fileName || "anter-story.jpg", type: selectedStoryImage.mimeType || "image/jpeg" } as any);
+        await appendPickedImage(form, "media", selectedStoryImage, "anter-story.jpg");
         await apiRequest("/stories", { method: "POST", body: form });
       } else {
         await apiRequest("/stories", { method: "POST", body: JSON.stringify({ caption: storyDraft.trim() }) });
@@ -161,9 +159,7 @@ export default function HomeScreen() {
           <Pressable onPress={() => setSelectedImage(null)} style={{ alignSelf: "flex-end", paddingVertical: 8 }}><Text style={{ color: theme.colors.danger, fontWeight: "800" }}>إزالة الصورة ×</Text></Pressable>
         </View> : null}
         <View style={{ flexDirection: "row-reverse", gap: 10, marginTop: 10 }}>
-          <Pressable onPress={pickPostImage} style={{ flex: 1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, padding: 12, alignItems: "center" }}>
-            <Text style={{ color: theme.colors.primary, fontWeight: "900" }}>＋ إضافة صورة</Text>
-          </Pressable>
+          <Pressable onPress={pickPostImage} style={{ flex: 1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, padding: 12, alignItems: "center" }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>＋ إضافة صورة</Text></Pressable>
           <Pressable onPress={publish} disabled={(!draft.trim() && !selectedImage) || publishing} style={{ flex: 1, backgroundColor: theme.colors.primary, borderRadius: 12, padding: 12, alignItems: "center", opacity: (!draft.trim() && !selectedImage) || publishing ? 0.55 : 1 }}>
             {publishing ? <ActivityIndicator color={theme.colors.background} /> : <Text style={{ color: theme.colors.background, fontWeight: "900" }}>نشر المنشور</Text>}
           </Pressable>
@@ -184,9 +180,7 @@ export default function HomeScreen() {
                 const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, quality: 0.85 });
                 if (!result.canceled && result.assets?.[0]) setSelectedStoryImage(result.assets[0]);
               } catch (e) { Alert.alert("اختيار صورة القصة", e instanceof Error ? e.message : "تعذر فتح المعرض."); }
-            }} style={{ flex: 1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: 10, alignItems: "center" }}>
-              <Text style={{ color: theme.colors.primary, fontWeight: "900" }}>＋ صورة للقصة</Text>
-            </Pressable>
+            }} style={{ flex: 1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: 10, alignItems: "center" }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>＋ صورة للقصة</Text></Pressable>
             <Pressable onPress={publishStory} disabled={(!storyDraft.trim() && !selectedStoryImage) || storyPublishing} style={{ flex: 1, backgroundColor: theme.colors.primarySoft, borderRadius: 10, padding: 10, alignItems: "center", opacity: (!storyDraft.trim() && !selectedStoryImage) || storyPublishing ? 0.5 : 1 }}>
               {storyPublishing ? <ActivityIndicator color={theme.colors.primary} /> : <Text style={{ color: theme.colors.primary, fontWeight: "900" }}>نشر القصة</Text>}
             </Pressable>
