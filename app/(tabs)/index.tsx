@@ -25,6 +25,7 @@ export default function HomeScreen() {
   const [draft, setDraft] = useState("");
   const [selectedImage, setSelectedImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [storyDraft, setStoryDraft] = useState("");
+  const [selectedStoryImage, setSelectedStoryImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [storyPublishing, setStoryPublishing] = useState(false);
   const [commentDraft, setCommentDraft] = useState("");
   const [commenting, setCommenting] = useState<number | null>(null);
@@ -89,11 +90,19 @@ export default function HomeScreen() {
   }
 
   async function publishStory() {
-    if (!storyDraft.trim() || storyPublishing) return;
+    if ((!storyDraft.trim() && !selectedStoryImage) || storyPublishing) return;
     setStoryPublishing(true);
     try {
-      await apiRequest("/stories", { method: "POST", body: JSON.stringify({ caption: storyDraft.trim() }) });
+      if (selectedStoryImage) {
+        const form = new FormData();
+        form.append("caption", storyDraft.trim());
+        form.append("media", { uri: selectedStoryImage.uri, name: selectedStoryImage.fileName || "anter-story.jpg", type: selectedStoryImage.mimeType || "image/jpeg" } as any);
+        await apiRequest("/stories", { method: "POST", body: form });
+      } else {
+        await apiRequest("/stories", { method: "POST", body: JSON.stringify({ caption: storyDraft.trim() }) });
+      }
       setStoryDraft("");
+      setSelectedStoryImage(null);
       Alert.alert("أنتر", "تم نشر قصتك لمدة 24 ساعة.");
       await load();
     } catch (e) { Alert.alert("القصص", e instanceof Error ? e.message : "تعذر نشر القصة."); }
@@ -165,9 +174,23 @@ export default function HomeScreen() {
         <Text style={{ color: theme.colors.text, fontSize: 19, fontWeight: "900", textAlign: "right", marginBottom: 12 }}>القصص</Text>
         <View style={{ backgroundColor: theme.colors.surface, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, padding: 12, marginBottom: 12 }}>
           <TextInput value={storyDraft} onChangeText={setStoryDraft} maxLength={200} placeholder="اكتب قصة قصيرة تختفي بعد 24 ساعة..." placeholderTextColor={theme.colors.muted} textAlign="right" style={{ color: theme.colors.text, padding: 9 }} />
-          <Pressable onPress={publishStory} disabled={!storyDraft.trim() || storyPublishing} style={{ backgroundColor: theme.colors.primarySoft, borderRadius: 10, padding: 10, alignItems: "center", opacity: !storyDraft.trim() || storyPublishing ? 0.5 : 1 }}>
-            {storyPublishing ? <ActivityIndicator color={theme.colors.primary} /> : <Text style={{ color: theme.colors.primary, fontWeight: "900" }}>نشر قصة نصية</Text>}
-          </Pressable>
+          {selectedStoryImage ? <View style={{ marginBottom: 9 }}>
+            <Image source={{ uri: selectedStoryImage.uri }} resizeMode="cover" style={{ width: "100%", height: 150, borderRadius: 12 }} />
+            <Pressable onPress={() => setSelectedStoryImage(null)} style={{ alignSelf: "flex-end", paddingVertical: 6 }}><Text style={{ color: theme.colors.danger, fontWeight: "800" }}>إزالة الصورة ×</Text></Pressable>
+          </View> : null}
+          <View style={{ flexDirection: "row-reverse", gap: 8 }}>
+            <Pressable onPress={async () => {
+              try {
+                const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, quality: 0.85 });
+                if (!result.canceled && result.assets?.[0]) setSelectedStoryImage(result.assets[0]);
+              } catch (e) { Alert.alert("اختيار صورة القصة", e instanceof Error ? e.message : "تعذر فتح المعرض."); }
+            }} style={{ flex: 1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: 10, alignItems: "center" }}>
+              <Text style={{ color: theme.colors.primary, fontWeight: "900" }}>＋ صورة للقصة</Text>
+            </Pressable>
+            <Pressable onPress={publishStory} disabled={(!storyDraft.trim() && !selectedStoryImage) || storyPublishing} style={{ flex: 1, backgroundColor: theme.colors.primarySoft, borderRadius: 10, padding: 10, alignItems: "center", opacity: (!storyDraft.trim() && !selectedStoryImage) || storyPublishing ? 0.5 : 1 }}>
+              {storyPublishing ? <ActivityIndicator color={theme.colors.primary} /> : <Text style={{ color: theme.colors.primary, fontWeight: "900" }}>نشر القصة</Text>}
+            </Pressable>
+          </View>
         </View>
         {stories.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, flexDirection: "row-reverse" }}>
           {stories.map(item => <Pressable key={item.user.id} onPress={() => openStory(item)} style={{ width: 82, alignItems: "center" }}>
