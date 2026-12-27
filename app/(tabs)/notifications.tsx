@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, Text, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
@@ -35,11 +35,11 @@ export default function NotificationsScreen() {
     {!!error && <Text style={{ color: theme.colors.danger, textAlign: "right", marginBottom: 10 }}>{error}</Text>}
     <FlatList data={items} keyExtractor={x => String(x.id)} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme.colors.primary} />} ListEmptyComponent={loading ? <ActivityIndicator color={theme.colors.primary} /> : <Text style={{ color: theme.colors.muted, textAlign: "center", marginTop: 40 }}>لا توجد إشعارات حتى الآن.</Text>} renderItem={({ item }) => {
       const uri = item.actor.avatar ? (item.actor.avatar.startsWith("http") ? item.actor.avatar : API_ORIGIN + item.actor.avatar) : "";
-      return <View style={{ flexDirection: "row-reverse", alignItems: "center", padding: 14, marginBottom: 9, borderRadius: 15, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, opacity: item.isRead ? 0.72 : 1 }}>
+      return <Pressable onPress={() => router.push({ pathname: "/user/[username]", params: { username: item.actor.username } })} style={{ flexDirection: "row-reverse", alignItems: "center", padding: 14, marginBottom: 9, borderRadius: 15, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, opacity: item.isRead ? 0.72 : 1 }}>
         <View style={{ width: 42, height: 42, borderRadius: 21, overflow: "hidden", backgroundColor: theme.colors.primarySoft, alignItems: "center", justifyContent: "center" }}>{uri ? <Image source={{ uri }} style={{ width: 42, height: 42 }} /> : <Text style={{ color: theme.colors.primary, fontWeight: "900" }}>{item.actor.name.slice(0,1)}</Text>}</View>
         <View style={{ flex: 1, marginRight: 11 }}><Text style={{ color: theme.colors.text, textAlign: "right", lineHeight: 22 }}><Text style={{ fontWeight: "900" }}>{item.actor.name} </Text>{labels[item.action] || "لديك نشاط جديد"}</Text><Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 11, marginTop: 4 }}>{new Date(item.createdAt).toLocaleString()}</Text></View>
         {!item.isRead ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.primary }} /> : null}
-      </View>;
+      </Pressable>;
     }} />
   </View>;
 }
