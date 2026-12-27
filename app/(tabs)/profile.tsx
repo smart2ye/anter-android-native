@@ -35,6 +35,7 @@ export default function ProfileScreen() {
         </View>
         <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 22, fontWeight: "800" }}>{user.name}</Text>
         <Text style={{ color: theme.colors.primary, textAlign: "right", marginTop: 6 }}>@{user.username}</Text>
+        <Text style={{ color: user.emailVerified ? theme.colors.success : theme.colors.muted, textAlign: "right", marginTop: 8, fontSize: 12 }}>{user.emailVerified ? "البريد الإلكتروني مؤكّد" : "البريد الإلكتروني بانتظار التأكيد"}</Text>
         {!!user.bio && <Text style={{ color: theme.colors.muted, textAlign: "right", marginTop: 14 }}>{user.bio}</Text>}
       </> : null}
       {!!error && <Text style={{ color: theme.colors.danger, textAlign: "right" }}>{error}</Text>}
