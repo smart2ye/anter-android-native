@@ -38,6 +38,8 @@ export default function ProfileScreen() {
         {!!user.bio && <Text style={{ color: theme.colors.muted, textAlign: "right", marginTop: 14 }}>{user.bio}</Text>}
       </> : null}
       {!!error && <Text style={{ color: theme.colors.danger, textAlign: "right" }}>{error}</Text>}
+      {user ? <Pressable onPress={() => router.push("/edit-profile")} style={{ marginTop: 18, backgroundColor: theme.colors.primarySoft, borderColor: theme.colors.border, borderWidth: 1, padding: 14, borderRadius: 13, alignItems: "center" }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>تعديل الملف الشخصي</Text></Pressable> : null}
+      <Pressable onPress={() => router.push("/settings")} style={{ marginTop: 10, backgroundColor: theme.colors.surfaceRaised, borderColor: theme.colors.border, borderWidth: 1, padding: 14, borderRadius: 13, alignItems: "center" }}><Text style={{ color: theme.colors.text, fontWeight: "900" }}>الإعدادات والخصوصية والأمان</Text></Pressable>
       <Pressable onPress={logout} disabled={busy} style={{ marginTop: 30, backgroundColor: theme.colors.surfaceRaised, borderWidth: 1, borderColor: theme.colors.border, padding: 15, borderRadius: 14, alignItems: "center" }}>
         <Text style={{ color: theme.colors.text, fontWeight: "800" }}>{busy ? "جارٍ تسجيل الخروج..." : "تسجيل الخروج"}</Text>
       </Pressable>
