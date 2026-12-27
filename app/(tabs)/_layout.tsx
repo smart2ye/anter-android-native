@@ -3,8 +3,8 @@ import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { theme } from "@/src/theme";
 
-const labels: Record<string, string> = { index: "الرئيسية", messages: "الرسائل", notifications: "الإشعارات", profile: "حسابي" };
-const symbols: Record<string, string> = { index: "⌂", messages: "▤", notifications: "♧", profile: "◎" };
+const labels: Record<string, string> = { index: "الرئيسية", explore: "استكشاف", messages: "الرسائل", notifications: "الإشعارات", profile: "حسابي" };
+const symbols: Record<string, string> = { index: "⌂", explore: "⌕", messages: "▤", notifications: "♧", profile: "◎" };
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
@@ -27,6 +27,7 @@ export default function TabsLayout() {
     </View>,
   })}>
     <Tabs.Screen name="index" options={{ title: "الرئيسية" }} />
+    <Tabs.Screen name="explore" options={{ title: "استكشاف" }} />
     <Tabs.Screen name="messages" options={{ title: "الرسائل" }} />
     <Tabs.Screen name="notifications" options={{ title: "الإشعارات" }} />
     <Tabs.Screen name="profile" options={{ title: "حسابي" }} />
