@@ -95,6 +95,7 @@ export default function HomeScreen() {
   }
 
   return (
+    <>
     <ScrollView style={{ flex: 1, backgroundColor: theme.colors.background }} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 48, paddingBottom: 34 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme.colors.primary} />} showsVerticalScrollIndicator={false}>
       <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }}>
         <View><Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: "900", letterSpacing: 2, textAlign: "right" }}>ANTER • SOCIAL</Text><Text style={{ color: theme.colors.text, fontSize: 27, fontWeight: "900", textAlign: "right", marginTop: 5 }}>مساحتك، بطريقتك.</Text></View>
@@ -164,5 +165,6 @@ export default function HomeScreen() {
         </View>
       </View>
     </Modal>
+    </>
   );
 }
