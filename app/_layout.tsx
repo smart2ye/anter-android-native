@@ -16,6 +16,7 @@ export default function RootLayout() {
         <Stack.Screen name="register" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="edit-profile" />
+        <Stack.Screen name="user/[username]" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="chat/[username]" />
       </Stack>
