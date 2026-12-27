@@ -14,6 +14,14 @@ type Message = {
   attachment?: { name: string; mimeType: string; kind: string; downloadPath: string } | null;
 };
 
+async function appendPickedImage(form: FormData, field: string, asset: ImagePicker.ImagePickerAsset) {
+  const response = await fetch(asset.uri);
+  if (!response.ok) throw new Error("تعذر قراءة الصورة المختارة من الجهاز.");
+  const blob = await response.blob();
+  if (!blob.size) throw new Error("ملف الصورة فارغ أو غير متاح.");
+  form.append(field, blob, asset.fileName || "anter-image.jpg");
+}
+
 function attachmentUrl(path: string) {
   return path.startsWith("http") ? path : API_ORIGIN + "/api/mobile/v1" + path;
 }
@@ -78,11 +86,7 @@ export default function ChatScreen() {
       if (selectedImage) {
         const form = new FormData();
         form.append("content", content);
-        form.append("attachment", {
-          uri: selectedImage.uri,
-          name: selectedImage.fileName || "anter-image.jpg",
-          type: selectedImage.mimeType || "image/jpeg",
-        } as any);
+        await appendPickedImage(form, "attachment", selectedImage);
         result = await apiRequest<{ message: Message }>(`/conversations/${encodeURIComponent(username)}/messages`, { method: "POST", body: form });
       } else {
         result = await apiRequest<{ message: Message }>(`/conversations/${encodeURIComponent(username)}/messages`, {
@@ -129,32 +133,23 @@ export default function ChatScreen() {
         </View>
       </View>
       {!!error && <Text style={{ color: theme.colors.danger, textAlign: "right", paddingHorizontal: 16, paddingTop: 8 }}>{error}</Text>}
-      <FlatList
-        style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 14, gap: 9 }}
-        data={messages}
-        keyExtractor={item => String(item.id)}
-        refreshing={loading}
-        onRefresh={load}
+      <FlatList style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 9 }} data={messages} keyExtractor={item => String(item.id)} refreshing={loading} onRefresh={load}
         renderItem={({ item }) => {
           const mine = item.senderId === currentUserId;
           const imageAttachment = item.attachment?.kind === "image";
-          return (
-            <Pressable onLongPress={() => deleteMessage(item)} onPress={() => setReplyTo(item)}
-              style={{ alignSelf: mine ? "flex-start" : "flex-end", maxWidth: "88%", minWidth: 100, backgroundColor: mine ? theme.colors.primarySoft : theme.colors.surfaceRaised, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 16, padding: 11 }}>
-              {item.parent ? <View style={{ borderRightWidth: 3, borderRightColor: theme.colors.primary, paddingRight: 8, marginBottom: 7 }}>
-                <Text style={{ color: theme.colors.primary, textAlign: "right", fontSize: 11, fontWeight: "800" }}>رد على رسالة</Text>
-                <Text numberOfLines={2} style={{ color: theme.colors.muted, textAlign: "right", fontSize: 12 }}>{item.parent.isDeletedEveryone ? "تم حذف الرسالة" : item.parent.content}</Text>
-              </View> : null}
-              {!!item.content && <Text style={{ color: theme.colors.text, textAlign: "right", lineHeight: 22 }}>{item.content}</Text>}
-              {item.attachment && imageAttachment ? <Image source={{ uri: attachmentUrl(item.attachment.downloadPath), headers: attachmentHeaders }} resizeMode="cover" style={{ width: 210, height: 170, borderRadius: 10, marginTop: 7, backgroundColor: theme.colors.surface }} /> : null}
-              {item.attachment && !imageAttachment ? <Text style={{ color: theme.colors.primary, textAlign: "right", marginTop: 6 }}>📎 {item.attachment.name}</Text> : null}
-              <Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 9, marginTop: 5 }}>{new Date(item.createdAt).toLocaleTimeString()} {mine && item.isRead ? " · تمت القراءة" : ""}</Text>
-            </Pressable>
-          );
+          return <Pressable onLongPress={() => deleteMessage(item)} onPress={() => setReplyTo(item)}
+            style={{ alignSelf: mine ? "flex-start" : "flex-end", maxWidth: "88%", minWidth: 100, backgroundColor: mine ? theme.colors.primarySoft : theme.colors.surfaceRaised, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 16, padding: 11 }}>
+            {item.parent ? <View style={{ borderRightWidth: 3, borderRightColor: theme.colors.primary, paddingRight: 8, marginBottom: 7 }}>
+              <Text style={{ color: theme.colors.primary, textAlign: "right", fontSize: 11, fontWeight: "800" }}>رد على رسالة</Text>
+              <Text numberOfLines={2} style={{ color: theme.colors.muted, textAlign: "right", fontSize: 12 }}>{item.parent.isDeletedEveryone ? "تم حذف الرسالة" : item.parent.content}</Text>
+            </View> : null}
+            {!!item.content && <Text style={{ color: theme.colors.text, textAlign: "right", lineHeight: 22 }}>{item.content}</Text>}
+            {item.attachment && imageAttachment ? <Image source={{ uri: attachmentUrl(item.attachment.downloadPath), headers: attachmentHeaders }} resizeMode="cover" style={{ width: 210, height: 170, borderRadius: 10, marginTop: 7, backgroundColor: theme.colors.surface }} /> : null}
+            {item.attachment && !imageAttachment ? <Text style={{ color: theme.colors.primary, textAlign: "right", marginTop: 6 }}>📎 {item.attachment.name}</Text> : null}
+            <Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 9, marginTop: 5 }}>{new Date(item.createdAt).toLocaleTimeString()} {mine && item.isRead ? " · تمت القراءة" : ""}</Text>
+          </Pressable>;
         }}
-        ListEmptyComponent={loading ? <ActivityIndicator color={theme.colors.primary} /> : <Text style={{ color: theme.colors.muted, textAlign: "center", marginTop: 28 }}>ابدأ أول محادثة بينكما.</Text>}
-      />
+        ListEmptyComponent={loading ? <ActivityIndicator color={theme.colors.primary} /> : <Text style={{ color: theme.colors.muted, textAlign: "center", marginTop: 28 }}>ابدأ أول محادثة بينكما.</Text>} />
       {replyTo ? <View style={{ marginHorizontal: 12, padding: 9, borderRadius: 10, backgroundColor: theme.colors.surfaceRaised, flexDirection: "row", justifyContent: "space-between" }}>
         <Pressable onPress={() => setReplyTo(null)}><Text style={{ color: theme.colors.danger }}>إلغاء ×</Text></Pressable>
         <Text numberOfLines={1} style={{ color: theme.colors.primary, flex: 1, textAlign: "right" }}>رد على: {replyTo.content || replyTo.attachment?.name || "مرفق"}</Text>
