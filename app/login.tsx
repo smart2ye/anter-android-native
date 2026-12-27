@@ -49,6 +49,9 @@ export default function LoginScreen() {
       <Pressable disabled={busy} onPress={login} style={{ backgroundColor: theme.colors.primary, borderRadius: 14, padding: 16, alignItems: "center", opacity: busy ? 0.7 : 1 }}>
         {busy ? <ActivityIndicator color={theme.colors.background} /> : <Text style={{ color: theme.colors.background, fontWeight: "900", fontSize: 16 }}>تسجيل الدخول</Text>}
       </Pressable>
+      <Pressable onPress={() => router.push('/register')} style={{ padding: 15, alignItems: 'center', marginTop: 8 }}>
+        <Text style={{ color: theme.colors.primary, fontWeight: '800' }}>ليس لديك حساب؟ إنشاء حساب جديد</Text>
+      </Pressable>
     </KeyboardAvoidingView>
   );
 }
