@@ -51,7 +51,7 @@ export default function SettingsScreen(){
   catch(e){Alert.alert("الأمان",e instanceof Error?e.message:"تعذر تغيير كلمة المرور.");}
   finally{setBusy(false);}
  }
- const heading={color:colors.text,fontSize:18,fontWeight:"900",textAlign:"right" as const,marginBottom:12};
+ const heading={color:colors.text,fontSize:18,fontWeight:"900" as const,textAlign:"right" as const,marginBottom:12};
  const card={backgroundColor:colors.surface,borderColor:colors.border,borderWidth:1,borderRadius:15,padding:14,marginBottom:12};
  const choice=(label:string,key:keyof Privacy,options:{label:string,value:string}[]) => <View style={{marginBottom:14}}><Text style={{color:colors.text,textAlign:"right",fontWeight:"800",marginBottom:8}}>{label}</Text><View style={{flexDirection:"row-reverse",flexWrap:"wrap",gap:7}}>{options.map(o=><Pressable key={o.value} onPress={()=>void update(key,o.value)} style={{paddingHorizontal:12,paddingVertical:9,borderRadius:10,backgroundColor:privacy[key]===o.value?colors.primarySoft:colors.background,borderWidth:1,borderColor:privacy[key]===o.value?colors.primary:colors.border}}><Text style={{color:privacy[key]===o.value?colors.primary:colors.muted,fontWeight:"700"}}>{o.label}</Text></Pressable>)}</View></View>;
  return <ScrollView style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={{padding:18,paddingTop:52,paddingBottom:40}}>
