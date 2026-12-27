@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { session } from "@/src/lib/session";
@@ -52,6 +52,7 @@ export default function LoginScreen() {
       <Pressable onPress={() => router.push('/register')} style={{ padding: 15, alignItems: 'center', marginTop: 8 }}>
         <Text style={{ color: theme.colors.primary, fontWeight: '800' }}>ليس لديك حساب؟ إنشاء حساب جديد</Text>
       </Pressable>
+      <Pressable onPress={() => Linking.openURL("https://anter-1.onrender.com/auth/reset_password_request")} style={{ padding: 8, alignItems: "center" }}><Text style={{ color: theme.colors.muted, fontWeight: "700" }}>نسيت كلمة المرور؟ استعادتها</Text></Pressable>
     </KeyboardAvoidingView>
   );
 }
