@@ -137,7 +137,7 @@ export default function ExploreScreen(){
             <View style={{position:"absolute",bottom:7,right:7,backgroundColor:"#0009",paddingHorizontal:7,paddingVertical:3,borderRadius:8}}><Text style={{color:"#fff",fontSize:10}}>▶ {reel.viewCount||0}</Text></View>
           </View>
           <Text numberOfLines={2} style={{color:theme.colors.text,textAlign:"right",fontWeight:"800",marginTop:6}}>{reel.title||reel.description||"ريل على أنتر"}</Text>
-          <Text style={{color:theme.colors.muted,textAlign:"right",fontSize:11}>{"@"+reel.author?.username}</Text>
+          <Text style={{color:theme.colors.muted,textAlign:"right",fontSize:11}}>{"@"+reel.author?.username}</Text>
         </Pressable>)}
       </ScrollView>
     </View>:null}
