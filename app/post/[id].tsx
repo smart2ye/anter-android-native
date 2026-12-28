@@ -21,6 +21,8 @@ export default function PostDetailScreen(){
   const [editing,setEditing]=useState(false);
   const [editDraft,setEditDraft]=useState("");
   const [menuVisible,setMenuVisible]=useState(false);
+  const [aiBusy,setAiBusy]=useState<"comment"|"summary"|null>(null);
+  const [summary,setSummary]=useState("");
 
   const load=useCallback(async()=>{
     if(!Number.isFinite(postId)||postId<=0){setError("رابط المنشور غير صالح.");setLoading(false);return;}
@@ -51,6 +53,25 @@ export default function PostDetailScreen(){
     }catch(e){Alert.alert("التعليق",e instanceof Error?e.message:"تعذر إرسال التعليق.");}
     finally{setBusy(false);}
   }
+  async function suggestComment(){
+    if(!detail||aiBusy)return;
+    setAiBusy("comment");
+    try{
+      const r=await apiRequest<{text:string}>("/ai/assist",{method:"POST",body:JSON.stringify({action:"suggest_comment",postId})});
+      setDraft(r.text||"");
+    }catch(e){Alert.alert("مساعد أنتر",e instanceof Error?e.message:"تعذر اقتراح التعليق.");}
+    finally{setAiBusy(null);}
+  }
+  async function summarizePost(){
+    if(!detail||aiBusy)return;
+    setAiBusy("summary");
+    try{
+      const r=await apiRequest<{summary:string}>("/ai/summarize/"+postId);
+      setSummary(r.summary||"");
+    }catch(e){Alert.alert("تلخيص المنشور",e instanceof Error?e.message:"تعذر تلخيص المنشور.");}
+    finally{setAiBusy(null);}
+  }
+
   async function saveEdit(){
     if(!editDraft.trim()||busy)return;
     setBusy(true);
@@ -112,6 +133,14 @@ export default function PostDetailScreen(){
         onShare={()=>void sharePost()}
         onMorePress={()=>setMenuVisible(true)}
       />
+      <Pressable onPress={()=>void summarizePost()} disabled={!!aiBusy} style={{backgroundColor:theme.colors.primarySoft,borderRadius:11,padding:11,alignItems:"center",marginTop:-3,marginBottom:12,opacity:aiBusy?0.6:1}}>
+        <Text style={{color:theme.colors.primary,fontWeight:"900"}}>{aiBusy==="summary"?"جارٍ تلخيص المنشور...":"✦ تلخيص المنشور بواسطة مساعد أنتر"}</Text>
+      </Pressable>
+      {summary?<View style={{backgroundColor:theme.colors.surface,borderColor:theme.colors.border,borderWidth:1,borderRadius:13,padding:13,marginBottom:12}}>
+        <Text style={{color:theme.colors.primary,textAlign:"right",fontWeight:"900",marginBottom:6}}>خلاصة مساعد أنتر</Text>
+        <Text style={{color:theme.colors.text,textAlign:"right",lineHeight:24}}>{summary}</Text>
+        <Pressable onPress={()=>setSummary("")} style={{alignSelf:"flex-start",paddingTop:8}}><Text style={{color:theme.colors.muted,fontSize:12}}>إخفاء الملخص</Text></Pressable>
+      </View>:null}
       
       {editing?<View style={{backgroundColor:theme.colors.surface,borderRadius:13,padding:12,marginBottom:12}}>
         <TextInput value={editDraft} onChangeText={setEditDraft} multiline maxLength={3000} textAlign="right" textAlignVertical="top" style={{color:theme.colors.text,minHeight:90}}/>
@@ -138,9 +167,14 @@ export default function PostDetailScreen(){
       </View>)}
       <View style={{backgroundColor:theme.colors.surface,borderColor:theme.colors.border,borderWidth:1,borderRadius:14,padding:12,marginTop:8}}>
         <TextInput value={draft} onChangeText={setDraft} placeholder="اكتب تعليقك..." placeholderTextColor={theme.colors.muted} textAlign="right" multiline style={{color:theme.colors.text,minHeight:54,textAlignVertical:"top"}}/>
-        <Pressable disabled={!draft.trim()||busy} onPress={comment} style={{backgroundColor:theme.colors.primary,borderRadius:10,padding:12,alignItems:"center",opacity:!draft.trim()||busy?0.55:1}}>
-          {busy?<ActivityIndicator color={theme.colors.background}/>:<Text style={{color:theme.colors.background,fontWeight:"900"}}>إرسال التعليق</Text>}
-        </Pressable>
+        <View style={{flexDirection:"row-reverse",gap:8,marginTop:8}}>
+          <Pressable disabled={!draft.trim()||busy} onPress={comment} style={{flex:1,backgroundColor:theme.colors.primary,borderRadius:10,padding:12,alignItems:"center",opacity:!draft.trim()||busy?0.55:1}}>
+            {busy?<ActivityIndicator color={theme.colors.background}/>:<Text style={{color:theme.colors.background,fontWeight:"900"}}>إرسال التعليق</Text>}
+          </Pressable>
+          <Pressable disabled={!!aiBusy} onPress={()=>void suggestComment()} style={{flex:1,backgroundColor:theme.colors.primarySoft,borderRadius:10,padding:12,alignItems:"center",opacity:aiBusy?0.55:1}}>
+            <Text style={{color:theme.colors.primary,fontWeight:"900"}}>{aiBusy==="comment"?"جارٍ الاقتراح...":"✦ مساعد أنتر"}</Text>
+          </Pressable>
+        </View>
       </View>
     </>:null}
   </ScrollView>;
