@@ -6,7 +6,7 @@ import { apiRequest } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
 
-type Person = { id: number; username: string; name: string; avatar?: string };
+type Person = { id: number; username: string; name: string; avatar?: string; isVerified?: boolean; isEarlyMember?: boolean };
 type Post = { id: number; publicId?: string; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean; imageUrl?: string };
 type Story = { id: number; caption?: string; media_url?: string; viewed?: boolean; expires_at?: string };
 type StoryUser = { user: Person; stories: Story[] };
@@ -18,6 +18,15 @@ async function appendPickedImage(form: FormData, field: string, asset: ImagePick
   const blob = await response.blob();
   if (!blob.size) throw new Error("ملف الصورة فارغ أو غير متاح.");
   form.append(field, blob, asset.fileName || fallbackName);
+}
+
+function UserBadges({ person, compact = false }: { person?: Person; compact?: boolean }) {
+  if (!person?.isVerified && !person?.isEarlyMember) return null;
+  const size = compact ? 13 : 15;
+  return <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginLeft: 5 }}>
+    {person.isVerified ? <View accessibilityLabel="حساب موثّق" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: "#168BFF", alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: compact ? 9 : 10, lineHeight: size, fontWeight: "900" }}>✓</Text></View> : null}
+    {person.isEarlyMember ? <View accessibilityLabel="عضو مبكر" style={{ width: size, height: size, borderRadius: 4, backgroundColor: "#E5A923", alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#172033", fontSize: compact ? 9 : 10, lineHeight: size, fontWeight: "900" }}>★</Text></View> : null}
+  </View>;
 }
 
 function Avatar({ person, size = 42 }: { person?: Person; size?: number }) {
@@ -231,7 +240,7 @@ export default function HomeScreen() {
         {stories.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, flexDirection: "row-reverse" }}>
           {stories.map(item => <Pressable key={item.user.id} onPress={() => openStory(item)} style={{ width: 82, alignItems: "center" }}>
             <View style={{ padding: 3, borderRadius: 40, borderWidth: 2, borderColor: item.stories.some(s => !s.viewed) ? theme.colors.primary : theme.colors.border }}><Avatar person={item.user} size={58} /></View>
-            <Text numberOfLines={1} style={{ color: theme.colors.text, fontSize: 11, marginTop: 6 }}>{item.user.name || item.user.username}</Text>
+            <View style={{ flexDirection: "row-reverse", alignItems: "center", marginTop: 6 }}><Text numberOfLines={1} style={{ color: theme.colors.text, fontSize: 11 }}>{item.user.name || item.user.username}</Text><UserBadges person={item.user} compact /></View>
             <Text style={{ color: theme.colors.muted, fontSize: 10 }}>{item.stories.length} قصة</Text>
           </Pressable>)}
         </ScrollView> : <Text style={{ color: theme.colors.muted, textAlign: "right", backgroundColor: theme.colors.surface, padding: 16, borderRadius: 14 }}>لا توجد قصص نشطة من حسابات تتابعها حاليًا.</Text>}
@@ -245,7 +254,7 @@ export default function HomeScreen() {
         {posts.map(post => <View key={post.id} style={{ backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 18, padding: 14, marginBottom: 12 }}>
           <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10 }}>
             <Pressable onPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })}><Avatar person={post.author} size={42} /></Pressable>
-            <Pressable onPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })} style={{ flex: 1 }}><Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900" }}>{post.author.name}</Text><Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 11 }}>@{post.author.username}</Text></Pressable>
+            <Pressable onPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })} style={{ flex: 1 }}><View style={{ flexDirection: "row-reverse", alignItems: "center" }}><Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900" }}>{post.author.name}</Text><UserBadges person={post.author} /></View><Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 11 }}>@{post.author.username}</Text></Pressable>
           </View>
           <Pressable onPress={() => openPost(post)}>
             <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 15, lineHeight: 25, marginTop: 13 }}>{post.content}</Text>
@@ -261,7 +270,7 @@ export default function HomeScreen() {
             <Pressable onPress={() => sharePost(post)}><Text style={{ color: theme.colors.primary, fontWeight: "800" }}>↗ مشاركة الرابط</Text></Pressable>
           </View>
           {commenting === post.id ? <View style={{ marginTop: 12 }}>
-            {comments.map(c => <View key={c.id} style={{ paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}><Text style={{ color: theme.colors.primary, textAlign: "right", fontWeight: "800" }}>{c.author.name}</Text><Text style={{ color: theme.colors.text, textAlign: "right", marginTop: 3 }}>{c.content}</Text></View>)}
+            {comments.map(c => <View key={c.id} style={{ paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}><View style={{ flexDirection: "row-reverse", alignItems: "center" }}><Text style={{ color: theme.colors.primary, textAlign: "right", fontWeight: "800" }}>{c.author.name}</Text><UserBadges person={c.author} compact /></View><Text style={{ color: theme.colors.text, textAlign: "right", marginTop: 3 }}>{c.content}</Text></View>)}
             <TextInput value={commentDraft} onChangeText={setCommentDraft} placeholder="اكتب تعليقك..." placeholderTextColor={theme.colors.muted} textAlign="right" style={{ color: theme.colors.text, marginTop: 10, padding: 10, backgroundColor: theme.colors.background, borderRadius: 10 }} />
             <View style={{ flexDirection: "row-reverse", gap: 12, marginTop: 8 }}><Pressable onPress={sendComment}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>إرسال</Text></Pressable><Pressable onPress={() => setCommenting(null)}><Text style={{ color: theme.colors.muted }}>إغلاق</Text></Pressable></View>
           </View> : null}
