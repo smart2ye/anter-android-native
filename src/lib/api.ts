@@ -39,6 +39,11 @@ export type AnterUser = {
   isVerified?: boolean;
   isFounder?: boolean;
   isEarlyMember?: boolean;
+  isFollowing?: boolean;
+  isFollowedBy?: boolean;
+  isPrivate?: boolean;
+  followerCount?: number;
+  followingCount?: number;
 };
 
 export type Conversation = {
