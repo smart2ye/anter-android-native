@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from "react-native";
+import { AppText as Text } from "@/src/components/AppText";
 import { router } from "expo-router";
 import { apiRequest, AnterUser } from "@/src/lib/api";
 import { theme } from "@/src/theme";
