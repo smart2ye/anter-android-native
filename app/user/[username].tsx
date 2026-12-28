@@ -147,27 +147,53 @@ export default function UserProfileScreen() {
         {!user.isSelf ? <Pressable onPress={report} style={{ padding: 12 }}><Text style={{ color: theme.colors.danger }}>الإبلاغ عن هذا الحساب</Text></Pressable> : null}
       </View>
 
-      <View style={{ marginTop: 8 }}>
-        <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 20, fontWeight: "900", marginBottom: 14 }}>منشورات {user.name || user.username}</Text>
-        {loading ? <ActivityIndicator color={theme.colors.primary} /> : null}
-        {!loading && posts.length === 0 ? <View style={{ padding: 22, backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border }}><Text style={{ color: theme.colors.muted, textAlign: "center" }}>لا توجد منشورات ظاهرة في هذا الملف الشخصي حتى الآن.</Text></View> : null}
-        {posts.map(post => <PostCard key={post.id} post={post}
-          onAuthorPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })}
-          onLike={() => void toggleLike(post)}
-          onComments={() => void openComments(post)}>
-          {commenting === post.id ? <View style={{ marginTop: 12 }}>
-            {comments.map(comment => <View key={comment.id} style={{ paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
-              <Text style={{ color: theme.colors.primary, textAlign: "right", fontWeight: "800" }}>{comment.author.name}</Text>
-              <Text style={{ color: theme.colors.text, textAlign: "right", marginTop: 3 }}>{comment.content}</Text>
-            </View>)}
-            <TextInput value={commentDraft} onChangeText={setCommentDraft} placeholder="اكتب تعليقك..." placeholderTextColor={theme.colors.muted} textAlign="right" style={{ color: theme.colors.text, marginTop: 10, padding: 10, backgroundColor: theme.colors.background, borderRadius: 10 }} />
-            <View style={{ flexDirection: "row-reverse", gap: 14, marginTop: 8 }}>
-              <Pressable onPress={sendComment}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>إرسال</Text></Pressable>
-              <Pressable onPress={() => setCommenting(null)}><Text style={{ color: theme.colors.muted }}>إغلاق</Text></Pressable>
-            </View>
-          </View> : null}
-        </PostCard>)}
+      <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 7, marginBottom: 16 }}>
+        {(["posts","videos","followers","following"] as UserTab[]).map(tab => {
+          const labels:Record<UserTab,string>={posts:"المنشورات",videos:"الفيديوهات",followers:"المتابعون",following:"يتابعهم"};
+          return <Pressable key={tab} onPress={()=>void selectTab(tab)} style={{paddingHorizontal:13,paddingVertical:9,borderRadius:20,backgroundColor:activeTab===tab?theme.colors.primary:theme.colors.surface,borderWidth:1,borderColor:theme.colors.border}}>
+            <Text style={{color:activeTab===tab?theme.colors.background:theme.colors.text,fontWeight:"900",fontSize:12}}>{labels[tab]}</Text>
+          </Pressable>;
+        })}
       </View>
+      {tabLoading?<ActivityIndicator color={theme.colors.primary} style={{marginVertical:16}}/>:null}
+      {activeTab==="posts"?<View style={{marginTop:8}}>
+        <Text style={{color:theme.colors.text,textAlign:"right",fontSize:20,fontWeight:"900",marginBottom:14}}>منشورات {user.name||user.username}</Text>
+        {loading?<ActivityIndicator color={theme.colors.primary}/>:null}
+        {!loading&&!posts.length?<View style={{padding:22,backgroundColor:theme.colors.surface,borderRadius:16,borderWidth:1,borderColor:theme.colors.border}}><Text style={{color:theme.colors.muted,textAlign:"center"}}>لا توجد منشورات ظاهرة في هذا الملف الشخصي حتى الآن.</Text></View>:null}
+        {posts.map(post=><PostCard key={post.id} post={post}
+          onAuthorPress={()=>router.push({pathname:"/user/[username]",params:{username:post.author.username}})}
+          onPostPress={()=>router.push({pathname:"/post/[id]",params:{id:String(post.id)}})}
+          onLike={()=>void toggleLike(post)}
+          onComments={()=>void openComments(post)}>
+          {commenting===post.id?<View style={{marginTop:12}}>
+            {comments.map(comment=><View key={comment.id} style={{paddingVertical:7,borderBottomWidth:1,borderBottomColor:theme.colors.border}}>
+              <Text style={{color:theme.colors.primary,textAlign:"right",fontWeight:"800"}}>{comment.author.name}</Text>
+              <Text style={{color:theme.colors.text,textAlign:"right",marginTop:3}}>{comment.content}</Text>
+            </View>)}
+            <TextInput value={commentDraft} onChangeText={setCommentDraft} placeholder="اكتب تعليقك..." placeholderTextColor={theme.colors.muted} textAlign="right" style={{color:theme.colors.text,marginTop:10,padding:10,backgroundColor:theme.colors.background,borderRadius:10}}/>
+            <View style={{flexDirection:"row-reverse",gap:14,marginTop:8}}>
+              <Pressable onPress={sendComment}><Text style={{color:theme.colors.primary,fontWeight:"900"}}>إرسال</Text></Pressable>
+              <Pressable onPress={()=>setCommenting(null)}><Text style={{color:theme.colors.muted}}>إغلاق</Text></Pressable>
+            </View>
+          </View>:null}
+        </PostCard>)}
+      </View>:null}
+      {activeTab==="videos"?<View>
+        {videos.map(video=><Pressable key={video.id} onPress={()=>router.push("/reels")} style={{backgroundColor:theme.colors.surface,borderWidth:1,borderColor:theme.colors.border,borderRadius:15,padding:12,marginBottom:10}}>
+          {video.thumbnailUrl?<Image source={{uri:video.thumbnailUrl.startsWith("http")?video.thumbnailUrl:API_ORIGIN+video.thumbnailUrl}} style={{width:"100%",height:190,borderRadius:11}} resizeMode="cover"/>:null}
+          <Text style={{color:theme.colors.text,textAlign:"right",fontWeight:"900",marginTop:8}}>{video.title||video.description||"فيديو"}</Text>
+          <Text style={{color:theme.colors.muted,textAlign:"right",fontSize:11,marginTop:4}}>مشاهدات {video.viewCount} · إعجابات {video.likeCount}</Text>
+        </Pressable>)}
+        {!videos.length&&!tabLoading?<Text style={{color:theme.colors.muted,textAlign:"center",padding:22}}>لا توجد فيديوهات في هذا الحساب.</Text>:null}
+      </View>:null}
+      {activeTab==="followers"||activeTab==="following"?<View>
+        {people.map(person=><Pressable key={person.id} onPress={()=>router.push({pathname:"/user/[username]",params:{username:person.username}})} style={{flexDirection:"row-reverse",alignItems:"center",gap:10,backgroundColor:theme.colors.surface,borderRadius:13,padding:12,marginBottom:8}}>
+          <Avatar person={person}/>
+          <View style={{flex:1}}><Text style={{color:theme.colors.text,textAlign:"right",fontWeight:"900"}}>{person.name}</Text><Text style={{color:theme.colors.muted,textAlign:"right",fontSize:11}}>{"@"+person.username}</Text></View>
+          <Text style={{color:theme.colors.primary}}>فتح</Text>
+        </Pressable>)}
+        {!people.length&&!tabLoading?<Text style={{color:theme.colors.muted,textAlign:"center",padding:22}}>لا توجد حسابات لعرضها.</Text>:null}
+      </View>:null}
     </> : null}
     <Pressable onPress={() => void load()} style={{ alignSelf: "center", padding: 12 }}><Text style={{ color: theme.colors.primary, fontWeight: "800" }}>تحديث الصفحة</Text></Pressable>
   </ScrollView>;
