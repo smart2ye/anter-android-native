@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
@@ -17,6 +17,7 @@ export default function PostDetailScreen(){
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  const scrollRef=useRef<ScrollView>(null);
   const [currentUsername,setCurrentUsername]=useState("");
   const [editing,setEditing]=useState(false);
   const [editDraft,setEditDraft]=useState("");
@@ -92,7 +93,7 @@ export default function PostDetailScreen(){
     ]);
   }
 
-  return <ScrollView style={{flex:1,backgroundColor:theme.colors.background}} contentContainerStyle={{padding:18,paddingTop:50,paddingBottom:40}} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme.colors.primary}/>}>
+  return <ScrollView ref={scrollRef} style={{flex:1,backgroundColor:theme.colors.background}} contentContainerStyle={{padding:18,paddingTop:50,paddingBottom:40}} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme.colors.primary}/>}>
     <Pressable onPress={()=>router.back()} style={{alignSelf:"flex-end",paddingVertical:8,marginBottom:12}}><Text style={{color:theme.colors.primary,fontWeight:"800"}}>رجوع ←</Text></Pressable>
     <Text style={{color:theme.colors.text,fontSize:25,fontWeight:"900",textAlign:"right",marginBottom:16}}>المنشور</Text>
     {loading&&!detail?<ActivityIndicator color={theme.colors.primary}/>:null}
@@ -101,7 +102,7 @@ export default function PostDetailScreen(){
       <PostCard post={detail.post}
         onAuthorPress={()=>router.push({pathname:"/user/[username]",params:{username:detail.post.author.username}})}
         onLike={()=>void like()}
-        onComments={()=>{}}
+        onComments={()=>scrollRef.current?.scrollToEnd({animated:true})}
       />
       {detail.post.author.username===currentUsername?<View style={{flexDirection:"row-reverse",gap:8,marginBottom:12}}>
         <Pressable onPress={()=>setEditing(v=>!v)} style={{backgroundColor:theme.colors.primarySoft,padding:10,borderRadius:10}}><Text style={{color:theme.colors.primary,fontWeight:"900"}}>{editing?"إلغاء التعديل":"تعديل المنشور"}</Text></Pressable>
