@@ -1,5 +1,5 @@
-import { ReactNode } from "react";
-import { Image, Pressable, View } from "react-native";
+import { ReactNode, useState } from "react";
+import { Image, Modal, Pressable, View } from "react-native";
 import { AppText as Text } from "@/src/components/AppText";
 import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
@@ -25,6 +25,8 @@ function Badges({ person }: { person: PostPerson }) {
 export function PostCard({ post, onAuthorPress, onPostPress, onLike, onComments, onShare, onFollow, following, followBusy, onMorePress, children }: {
   post: PostCardData; onAuthorPress: () => void; onPostPress?: () => void; onLike: () => void; onComments: () => void; onShare?: () => void; onFollow?: () => void; following?: boolean; followBusy?: boolean; onMorePress?: () => void; children?: ReactNode;
 }) {
+  const [imageViewerVisible, setImageViewerVisible] = useState(false);
+  const imageUri = post.imageUrl ? (post.imageUrl.startsWith("http") ? post.imageUrl : API_ORIGIN + post.imageUrl) : "";
   return <View style={{ backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 18, padding: 14, marginBottom: 12 }}>
     <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10 }}>
       <Pressable onPress={onAuthorPress}><Avatar person={post.author} /></Pressable>
@@ -36,7 +38,7 @@ export function PostCard({ post, onAuthorPress, onPostPress, onLike, onComments,
     </View>
     <Pressable disabled={!onPostPress} onPress={onPostPress}>
       {!!post.content ? <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 15, lineHeight: 25, marginTop: 13 }}>{post.content}</Text> : null}
-      {post.imageUrl ? <Image source={{ uri: post.imageUrl.startsWith("http") ? post.imageUrl : API_ORIGIN + post.imageUrl }} resizeMode="cover" style={{ width: "100%", height: 220, borderRadius: 14, marginTop: 12, backgroundColor: theme.colors.surfaceRaised }} /> : null}
+      {imageUri ? <Pressable accessibilityRole="imagebutton" accessibilityLabel="عرض الصورة بالحجم الكامل" onPress={()=>setImageViewerVisible(true)}><Image source={{ uri: imageUri }} resizeMode="cover" style={{ width: "100%", height: 220, borderRadius: 14, marginTop: 12, backgroundColor: theme.colors.surfaceRaised }} /><View pointerEvents="none" style={{position:"absolute",right:10,bottom:10,backgroundColor:"rgba(0,0,0,0.55)",borderRadius:18,paddingHorizontal:9,paddingVertical:5}}><Text style={{color:"#FFFFFF",fontSize:11,fontWeight:"800"}}>⤢ عرض الصورة</Text></View></Pressable> : null}
     </Pressable>
     {onFollow ? <Pressable disabled={!!followBusy} onPress={onFollow} style={{ alignSelf: "flex-end", marginTop: 9, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 7, backgroundColor: following ? theme.colors.surfaceRaised : theme.colors.primary, opacity: followBusy ? 0.55 : 1 }}><Text style={{ color: following ? theme.colors.text : theme.colors.background, fontWeight: "900", fontSize: 12 }}>{followBusy ? "..." : following ? "تتابعه" : "＋ متابعة"}</Text></Pressable> : null}
     <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 12 }} />
@@ -46,5 +48,12 @@ export function PostCard({ post, onAuthorPress, onPostPress, onLike, onComments,
       {onShare ? <Pressable onPress={onShare}><Text style={{ color: theme.colors.primary, fontWeight: "800" }}>↗ مشاركة الرابط</Text></Pressable> : null}
     </View>
     {children}
+    <Modal visible={imageViewerVisible} transparent animationType="fade" onRequestClose={()=>setImageViewerVisible(false)} statusBarTranslucent>
+      <View style={{flex:1,backgroundColor:"rgba(0,0,0,0.96)",justifyContent:"center",alignItems:"center"}}>
+        <Pressable accessibilityRole="button" accessibilityLabel="إغلاق عرض الصورة" onPress={()=>setImageViewerVisible(false)} style={{position:"absolute",top:42,right:18,zIndex:2,width:44,height:44,borderRadius:22,backgroundColor:"rgba(255,255,255,0.16)",alignItems:"center",justifyContent:"center"}}><Text style={{color:"#FFFFFF",fontSize:27,fontWeight:"700"}}>×</Text></Pressable>
+        <Pressable onPress={()=>{}} style={{width:"100%",height:"82%",justifyContent:"center"}}><Image source={{uri:imageUri}} resizeMode="contain" style={{width:"100%",height:"100%"}} /></Pressable>
+        <Text style={{position:"absolute",bottom:32,color:"#FFFFFF",fontSize:12}}>اضغط × للعودة إلى المنشور</Text>
+      </View>
+    </Modal>
   </View>;
 }
