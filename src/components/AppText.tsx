@@ -1,7 +1,7 @@
 import { ReactNode } from "react";
 import { StyleSheet, Text as NativeText, TextProps, TextStyle } from "react-native";
 
-function fontFor(style: TextStyle | undefined) {
+function fontFor(style: TextStyle | null | undefined) {
   const weight = String(style?.fontWeight ?? "400");
   if (weight === "900" || weight === "800" || weight === "bold") return "Cairo_900Black";
   if (weight === "700") return "Cairo_700Bold";
