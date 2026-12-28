@@ -7,7 +7,7 @@ import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
 import { PostCard } from "@/src/components/PostCard";
 
-type Profile = AnterUser & { isFollowing: boolean; isFollowedBy: boolean; isBlocked: boolean; isSelf: boolean; isPrivate?: boolean };
+type Profile = AnterUser & { isFollowing: boolean; isFollowedBy: boolean; isBlocked: boolean; isSelf: boolean; isPrivate?: boolean; followerCount?:number; followingCount?:number; isVerified?:boolean; isFounder?:boolean; isEarlyMember?:boolean };
 type Person = { id: number; username: string; name: string; avatar?: string; isVerified?: boolean; isEarlyMember?: boolean; isFounder?: boolean };
 type Post = { id: number; publicId?: string; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean; imageUrl?: string };
 type Comment = { id: number; content: string; author: Person; createdAt: string };
@@ -139,9 +139,16 @@ export default function UserProfileScreen() {
         </View>
         <Text style={{ color: theme.colors.text, fontSize: 24, fontWeight: "900", marginTop: 14 }}>{user.name}</Text>
         <Text style={{ color: theme.colors.primary, marginTop: 4 }}>@{user.username}</Text>
+        <View style={{flexDirection:"row-reverse",gap:7,marginTop:8,flexWrap:"wrap",justifyContent:"center"}}>
+          {user.isVerified?<Text style={{color:"#168BFF",backgroundColor:"#E8F3FF",paddingHorizontal:8,paddingVertical:3,borderRadius:7,fontSize:10,fontWeight:"900"}}>✓ موثّق</Text>:null}
+          {user.isEarlyMember?<Text style={{color:"#8A5B00",backgroundColor:"#FFF2C8",paddingHorizontal:8,paddingVertical:3,borderRadius:7,fontSize:10,fontWeight:"900"}}>★ عضو مبكر</Text>:null}
+          {user.isFounder?<Text style={{color:"#6D28D9",backgroundColor:"#F0E9FF",paddingHorizontal:8,paddingVertical:3,borderRadius:7,fontSize:10,fontWeight:"900"}}>♛ مؤسس أنتر</Text>:null}
+        </View>
+        <View style={{flexDirection:"row-reverse",gap:22,marginTop:12}}><Text style={{color:theme.colors.text,fontWeight:"900"}}>{user.followerCount||0} متابع</Text><Text style={{color:theme.colors.text,fontWeight:"900"}}>{user.followingCount||0} يتابع</Text></View>
         {!!user.bio ? <Text style={{ color: theme.colors.muted, textAlign: "center", lineHeight: 23, marginTop: 14 }}>{user.bio}</Text> : null}
         <View style={{ flexDirection: "row", gap: 10, marginTop: 20 }}>
           {!user.isSelf ? <Pressable disabled={busy} onPress={follow} style={{ backgroundColor: theme.colors.primary, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12, opacity: busy ? 0.6 : 1 }}><Text style={{ color: theme.colors.background, fontWeight: "900" }}>{user.isFollowing ? "إلغاء المتابعة" : "متابعة"}</Text></Pressable> : null}
+          {!user.isSelf ? <Pressable onPress={()=>router.push({pathname:"/chat/[username]",params:{username:user.username}})} style={{backgroundColor:theme.colors.primarySoft,borderRadius:12,paddingHorizontal:16,paddingVertical:12}}><Text style={{color:theme.colors.primary,fontWeight:"900"}}>مراسلة</Text></Pressable> : null}
           {!user.isSelf ? <Pressable disabled={busy} onPress={block} style={{ backgroundColor: theme.colors.surfaceRaised, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 12 }}><Text style={{ color: theme.colors.text, fontWeight: "800" }}>{user.isBlocked ? "إلغاء الحظر" : "حظر"}</Text></Pressable> : null}
         </View>
         {!user.isSelf ? <Pressable onPress={report} style={{ padding: 12 }}><Text style={{ color: theme.colors.danger }}>الإبلاغ عن هذا الحساب</Text></Pressable> : null}
