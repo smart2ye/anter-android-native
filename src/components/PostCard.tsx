@@ -22,8 +22,8 @@ function Badges({ person }: { person: PostPerson }) {
     {person.isFounder ? <View accessibilityLabel="مؤسس أنتر" style={{ width: size + 1, height: size + 1, borderRadius: 5, backgroundColor: "#7C3AED", borderWidth: 1, borderColor: "#C4B5FD", alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: 10, lineHeight: size, fontWeight: "900" }}>♛</Text></View> : null}
   </View>;
 }
-export function PostCard({ post, onAuthorPress, onPostPress, onLike, onComments, onShare, onFollow, following, followBusy, children }: {
-  post: PostCardData; onAuthorPress: () => void; onPostPress?: () => void; onLike: () => void; onComments: () => void; onShare?: () => void; onFollow?: () => void; following?: boolean; followBusy?: boolean; children?: ReactNode;
+export function PostCard({ post, onAuthorPress, onPostPress, onLike, onComments, onShare, onFollow, following, followBusy, onMorePress, children }: {
+  post: PostCardData; onAuthorPress: () => void; onPostPress?: () => void; onLike: () => void; onComments: () => void; onShare?: () => void; onFollow?: () => void; following?: boolean; followBusy?: boolean; onMorePress?: () => void; children?: ReactNode;
 }) {
   return <View style={{ backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 18, padding: 14, marginBottom: 12 }}>
     <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10 }}>
@@ -32,6 +32,7 @@ export function PostCard({ post, onAuthorPress, onPostPress, onLike, onComments,
         <View style={{ flexDirection: "row-reverse", alignItems: "center" }}><Text numberOfLines={1} style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900", flexShrink: 1 }}>{post.author.name || post.author.username}</Text><Badges person={post.author} /></View>
         <Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 11 }}>@{post.author.username}</Text>
       </Pressable>
+      {onMorePress ? <Pressable accessibilityRole="button" accessibilityLabel="خيارات المنشور" onPress={onMorePress} hitSlop={10} style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.surfaceRaised }}><Text style={{ color: theme.colors.text, fontSize: 25, fontWeight: "900", lineHeight: 28 }}>⋮</Text></Pressable> : null}
     </View>
     <Pressable disabled={!onPostPress} onPress={onPostPress}>
       {!!post.content ? <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 15, lineHeight: 25, marginTop: 13 }}>{post.content}</Text> : null}
