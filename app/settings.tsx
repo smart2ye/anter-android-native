@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
+import { AppText as Text } from "@/src/components/AppText";
 import { useFocusEffect, router } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { theme } from "@/src/theme";
