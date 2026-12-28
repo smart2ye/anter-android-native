@@ -7,6 +7,7 @@ import { apiRequest } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
 import { PostCard } from "@/src/components/PostCard";
+import { UserBadges } from "@/src/components/UserBadges";
 
 type Person = { id: number; username: string; name: string; avatar?: string; isVerified?: boolean; isEarlyMember?: boolean; isFounder?: boolean; isFollowing?: boolean };
 type Post = { id: number; publicId?: string; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean; imageUrl?: string };
