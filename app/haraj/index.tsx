@@ -17,6 +17,8 @@ function mediaUrl(value?:string){return !value?"":value.startsWith("http")?value
 export default function HarajScreen(){
   const [items,setItems]=useState<Listing[]>([]);
   const [categories,setCategories]=useState<Record<string,string>>({});
+  const [types,setTypes]=useState<Record<string,string>>({});
+  const [conditions,setConditions]=useState<Record<string,string>>({});
   const [regions,setRegions]=useState<string[]>([]);
   const [cities,setCities]=useState<string[]>([]);
   const [region,setRegion]=useState("");
@@ -44,7 +46,7 @@ export default function HarajScreen(){
         apiRequest<ListingResponse>("/haraj/listings"+(region?"?region="+encodeURIComponent(region):"")),
         apiRequest<RegionResponse>("/haraj/cities")
       ]);
-      setItems(list.listings||[]);setCategories(list.categories||{});setRegions(locations.regions||[]);
+      setItems(list.listings||[]);setCategories(list.categories||{});setTypes(list.types||{});setConditions(list.conditions||{});setRegions(locations.regions||[]);
     }catch(e){setError(e instanceof Error?e.message:"تعذر تحميل الحراج.");}
     finally{setLoading(false);}
   },[region]);
@@ -102,6 +104,8 @@ export default function HarajScreen(){
   }
 
   const categoryOptions=Object.keys(categories).length?categories:Object.fromEntries(categoriesFallback.map(x=>[x,x]));
+  const typeOptions=Object.keys(types).length?types:{sell:"بيع"};
+  const conditionOptions=Object.keys(conditions).length?conditions:{used:"مستعمل"};
   return <View style={{flex:1,backgroundColor:theme.colors.background,paddingTop:48}}>
     <View style={{paddingHorizontal:18,flexDirection:"row-reverse",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
       <View><Text style={{color:theme.colors.text,fontSize:27,fontWeight:"900",textAlign:"right"}}>حراج أنتر</Text><Text style={{color:theme.colors.muted,textAlign:"right",fontSize:12}}>بيع وشراء من مجتمع أنتر</Text></View>
@@ -147,9 +151,9 @@ export default function HarajScreen(){
           {Object.entries(categoryOptions).map(([key,label])=><Pressable key={key} onPress={()=>setCategory(key)} style={[chip,category===key&&selectedChip]}><Text style={{color:category===key?theme.colors.background:theme.colors.text,fontWeight:"800"}}>{label}</Text></Pressable>)}
         </View>
         <Text style={sectionLabel}>نوع الإعلان</Text>
-        <View style={chips}>{[["sell","بيع"],["rent","إيجار"],["request","طلب"]].map(([key,label])=><Pressable key={key} onPress={()=>setListingType(key)} style={[chip,listingType===key&&selectedChip]}><Text style={{color:listingType===key?theme.colors.background:theme.colors.text,fontWeight:"800"}}>{label}</Text></Pressable>)}</View>
+        <View style={chips}>{Object.entries(typeOptions).map(([key,label])=><Pressable key={key} onPress={()=>setListingType(key)} style={[chip,listingType===key&&selectedChip]}><Text style={{color:listingType===key?theme.colors.background:theme.colors.text,fontWeight:"800"}}>{label}</Text></Pressable>)}</View>
         <Text style={sectionLabel}>الحالة</Text>
-        <View style={chips}>{[["new","جديد"],["used","مستعمل"],["refurbished","مجدد"]].map(([key,label])=><Pressable key={key} onPress={()=>setCondition(key)} style={[chip,condition===key&&selectedChip]}><Text style={{color:condition===key?theme.colors.background:theme.colors.text,fontWeight:"800"}}>{label}</Text></Pressable>)}</View>
+        <View style={chips}>{Object.entries(conditionOptions).map(([key,label])=><Pressable key={key} onPress={()=>setCondition(key)} style={[chip,condition===key&&selectedChip]}><Text style={{color:condition===key?theme.colors.background:theme.colors.text,fontWeight:"800"}}>{label}</Text></Pressable>)}</View>
         <Text style={sectionLabel}>المنطقة</Text>
         <View style={chips}>{regions.map(x=><Pressable key={x} onPress={()=>void chooseRegion(x)} style={[chip,region===x&&selectedChip]}><Text style={{color:region===x?theme.colors.background:theme.colors.text,fontWeight:"800"}}>{x}</Text></Pressable>)}</View>
         <Text style={sectionLabel}>المدينة</Text>
