@@ -6,16 +6,9 @@ import { apiRequest, AnterUser } from "@/src/lib/api";
 import { session } from "@/src/lib/session";
 import { theme } from "@/src/theme";
 import { API_ORIGIN } from "@/src/lib/config";
+import { PostCard, PostCardData } from "@/src/components/PostCard";
 
-type ProfilePost = {
-  id: number;
-  content: string;
-  createdAt: string;
-  likeCount: number;
-  commentCount: number;
-  liked?: boolean;
-  imageUrl?: string;
-};
+type ProfilePost = PostCardData;
 
 function mediaUrl(value?: string) {
   if (!value) return "";
@@ -55,6 +48,13 @@ export default function ProfileScreen() {
     } catch (e) {
       Alert.alert("تأكيد الحساب", e instanceof Error ? e.message : "تعذر إرسال الطلب.");
     }
+  }
+
+  async function toggleLike(post: ProfilePost) {
+    try {
+      const result = await apiRequest<{ liked: boolean; likeCount: number }>("/posts/" + post.id + "/like", { method: "POST", body: JSON.stringify({ reaction: "like" }) });
+      setPosts(old => old.map(item => item.id === post.id ? { ...item, liked: result.liked, likeCount: result.likeCount } : item));
+    } catch (e) { Alert.alert("التفاعل", e instanceof Error ? e.message : "تعذر تسجيل الإعجاب."); }
   }
 
   async function logout() {
@@ -109,15 +109,12 @@ export default function ProfileScreen() {
           <Text style={{ color: theme.colors.muted, fontSize: 12 }}>{posts.length} منشور</Text>
         </View>
         {!loading && !posts.length ? <View style={{ padding: 20, borderRadius: 15, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }}><Text style={{ color: theme.colors.muted, textAlign: "center" }}>لم تنشر أي منشورات بعد. شارك أول منشور من الصفحة الرئيسية.</Text></View> : null}
-        {posts.map(post => <View key={post.id} style={{ padding: 14, marginBottom: 11, borderRadius: 16, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }}>
-          <Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 11 }}>{post.createdAt ? new Date(post.createdAt).toLocaleString() : ""}</Text>
-          {!!post.content && <Text style={{ color: theme.colors.text, textAlign: "right", lineHeight: 24, marginTop: 9 }}>{post.content}</Text>}
-          {!!post.imageUrl && <Image source={{ uri: mediaUrl(post.imageUrl) }} resizeMode="cover" style={{ width: "100%", height: 220, borderRadius: 12, marginTop: 10, backgroundColor: theme.colors.surfaceRaised }} />}
-          <View style={{ flexDirection: "row-reverse", gap: 18, marginTop: 12 }}>
-            <Text style={{ color: theme.colors.muted, fontSize: 12 }}>♥ {post.likeCount || 0}</Text>
-            <Text style={{ color: theme.colors.muted, fontSize: 12 }}>التعليقات {post.commentCount || 0}</Text>
-          </View>
-        </View>)}
+        {posts.map(post => <PostCard key={post.id} post={post}
+          onAuthorPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })}
+          onPostPress={() => router.push({ pathname: "/post/[id]", params: { id: String(post.id) } })}
+          onLike={() => void toggleLike(post)}
+          onComments={() => router.push({ pathname: "/post/[id]", params: { id: String(post.id) } })}
+        />)}
       </View>
 
       <Pressable onPress={logout} disabled={busy} style={{ marginTop: 20, backgroundColor: theme.colors.surfaceRaised, borderWidth: 1, borderColor: theme.colors.border, padding: 15, borderRadius: 14, alignItems: "center" }}>
