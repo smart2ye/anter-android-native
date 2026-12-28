@@ -44,6 +44,7 @@ export default function HomeScreen() {
   const [activeStory, setActiveStory] = useState<{ story: Story; user: Person } | null>(null);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
+  const [aiBusy, setAiBusy] = useState<"post" | "comment" | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -68,6 +69,26 @@ export default function HomeScreen() {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, quality: 0.85 });
       if (!result.canceled && result.assets?.[0]) setSelectedImage(result.assets[0]);
     } catch (e) { Alert.alert("اختيار الصورة", e instanceof Error ? e.message : "تعذر فتح معرض الصور."); }
+  }
+
+  async function askAi(action: "suggest_post" | "suggest_comment", postId?: number) {
+    if (aiBusy) return;
+    if (action === "suggest_post" && !draft.trim()) {
+      Alert.alert("مساعد أنتر", "اكتب فكرة أو مسودة قصيرة أولاً ليحوّلها المساعد إلى منشور.");
+      return;
+    }
+    if (action === "suggest_comment" && !commentDraft.trim() && postId == null) return;
+    setAiBusy(action === "suggest_post" ? "post" : "comment");
+    try {
+      const result = await apiRequest<{ success: boolean; text: string; engine?: string }>("/ai/assist", {
+        method: "POST",
+        body: JSON.stringify(action === "suggest_post" ? { action, text: draft.trim() } : { action, postId }),
+      });
+      if (action === "suggest_post") setDraft(result.text || "");
+      else setCommentDraft(result.text || "");
+    } catch (e) {
+      Alert.alert("مساعد أنتر", e instanceof Error ? e.message : "تعذر إنشاء الاقتراح حالياً.");
+    } finally { setAiBusy(null); }
   }
 
   async function publish() {
@@ -198,12 +219,15 @@ export default function HomeScreen() {
           <Image source={{ uri: selectedImage.uri }} resizeMode="cover" style={{ width: "100%", height: 190, borderRadius: 12 }} />
           <Pressable onPress={() => setSelectedImage(null)} style={{ alignSelf: "flex-end", paddingVertical: 8 }}><Text style={{ color: theme.colors.danger, fontWeight: "800" }}>إزالة الصورة ×</Text></Pressable>
         </View> : null}
-        <View style={{ flexDirection: "row-reverse", gap: 10, marginTop: 10 }}>
-          <Pressable onPress={pickPostImage} style={{ flex: 1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, padding: 12, alignItems: "center" }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>＋ إضافة صورة</Text></Pressable>
-          <Pressable onPress={publish} disabled={(!draft.trim() && !selectedImage) || publishing} style={{ flex: 1, backgroundColor: theme.colors.primary, borderRadius: 12, padding: 12, alignItems: "center", opacity: (!draft.trim() && !selectedImage) || publishing ? 0.55 : 1 }}>
+        <View style={{ flexDirection: "row-reverse", gap: 8, marginTop: 10 }}>
+          <Pressable onPress={pickPostImage} style={{ flex: 1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, padding: 11, alignItems: "center" }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>＋ صورة</Text></Pressable>
+          <Pressable onPress={publish} disabled={(!draft.trim() && !selectedImage) || publishing} style={{ flex: 1, backgroundColor: theme.colors.primary, borderRadius: 12, padding: 11, alignItems: "center", opacity: (!draft.trim() && !selectedImage) || publishing ? 0.55 : 1 }}>
             {publishing ? <ActivityIndicator color={theme.colors.background} /> : <Text style={{ color: theme.colors.background, fontWeight: "900" }}>نشر المنشور</Text>}
           </Pressable>
         </View>
+        <Pressable onPress={()=>void askAi("suggest_post")} disabled={!draft.trim()||!!aiBusy} style={{marginTop:8,backgroundColor:theme.colors.primarySoft,borderRadius:11,padding:11,alignItems:"center",opacity:!draft.trim()||!!aiBusy?0.55:1}}>
+          {aiBusy==="post"?<ActivityIndicator color={theme.colors.primary}/>:<Text style={{color:theme.colors.primary,fontWeight:"900"}}>✦ مساعد أنتر: صياغة وتحسين المنشور</Text>}
+        </Pressable>
       </View>
 
       <View style={{ marginTop: 25 }}>
@@ -255,8 +279,9 @@ export default function HomeScreen() {
               <Text style={{ color: theme.colors.text, textAlign: "right", marginTop: 3 }}>{comment.content}</Text>
             </View>)}
             <TextInput value={commentDraft} onChangeText={setCommentDraft} placeholder="اكتب تعليقك..." placeholderTextColor={theme.colors.muted} textAlign="right" style={{ color: theme.colors.text, marginTop: 10, padding: 10, backgroundColor: theme.colors.background, borderRadius: 10 }} />
-            <View style={{ flexDirection: "row-reverse", gap: 12, marginTop: 8 }}>
+            <View style={{ flexDirection: "row-reverse", gap: 12, marginTop: 8, alignItems:"center" }}>
               <Pressable onPress={sendComment}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>إرسال</Text></Pressable>
+              <Pressable disabled={!!aiBusy} onPress={()=>void askAi("suggest_comment",post.id)}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>{aiBusy==="comment"?"جارٍ الاقتراح...":"✦ اقترح تعليقاً"}</Text></Pressable>
               <Pressable onPress={() => setCommenting(null)}><Text style={{ color: theme.colors.muted }}>إغلاق</Text></Pressable>
             </View>
           </View> : null}
