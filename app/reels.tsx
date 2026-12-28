@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, RefreshControl, Share, TextInput, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -37,6 +37,7 @@ export default function ReelsScreen(){
   const [comments,setComments]=useState<ReelComment[]>([]);
   const [draft,setDraft]=useState("");
   const [commentBusy,setCommentBusy]=useState(false);
+  const viewedIds=useRef<Set<number>>(new Set());
 
   const load=useCallback(async()=>{
     setLoading(true);setError("");
@@ -94,7 +95,8 @@ export default function ReelsScreen(){
     catch(e){Alert.alert("المشاركة",e instanceof Error?e.message:"تعذرت المشاركة.");}
   }
 
-  const renderItem=({item}:{item:Reel})=><ReelItem item={item} onLike={()=>void like(item)} onComments={()=>void openComments(item)} onShare={()=>void share(item)} onAuthor={()=>router.push({pathname:"/user/[username]",params:{username:item.author.username}})}/>;
+  const markViewed=useCallback((id:number)=>{if(viewedIds.current.has(id))return;viewedIds.current.add(id);void apiRequest("/videos/"+id+"/view",{method:"POST"}).catch(()=>{});},[]);
+  const renderItem=({item}:{item:Reel})=><ReelItem item={item} onView={()=>markViewed(item.id)} onLike={()=>void like(item)} onComments={()=>void openComments(item)} onShare={()=>void share(item)} onAuthor={()=>router.push({pathname:"/user/[username]",params:{username:item.author.username}})}/>;
 
   return <View style={{flex:1,backgroundColor:theme.colors.background,paddingTop:48}}>
     <View style={{flexDirection:"row-reverse",alignItems:"center",justifyContent:"space-between",paddingHorizontal:18,marginBottom:14}}>
@@ -124,8 +126,8 @@ export default function ReelsScreen(){
   </View>;
 }
 
-function ReelItem({item,onLike,onComments,onShare,onAuthor}:{item:Reel;onLike:()=>void;onComments:()=>void;onShare:()=>void;onAuthor:()=>void}){
-  useEffect(()=>{void apiRequest("/videos/"+item.id+"/view",{method:"POST"}).catch(()=>{});},[item.id]);
+function ReelItem({item,onView,onLike,onComments,onShare,onAuthor}:{item:Reel;onView:()=>void;onLike:()=>void;onComments:()=>void;onShare:()=>void;onAuthor:()=>void}){
+  useEffect(()=>{onView();},[onView]);
   return <View style={{marginBottom:18,backgroundColor:theme.colors.surface,borderColor:theme.colors.border,borderWidth:1,borderRadius:20,padding:10}}>
     <ReelPlayer url={mediaUrl(item.videoUrl)}/>
     <Pressable onPress={onAuthor} style={{alignSelf:"flex-end",paddingTop:10}}><Text style={{color:theme.colors.text,fontWeight:"900"}}>{item.author.name}  ·  @{item.author.username}</Text></Pressable>
