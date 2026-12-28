@@ -36,6 +36,8 @@ export default function UserProfileScreen() {
   const [videos, setVideos] = useState<UserVideo[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [tabLoading, setTabLoading] = useState(false);
+  const [wallDraft,setWallDraft]=useState("");
+  const [wallPosting,setWallPosting]=useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,6 +69,19 @@ export default function UserProfileScreen() {
     } catch (e) {
       Alert.alert("الملف الشخصي", e instanceof Error ? e.message : "تعذر تحميل هذا القسم.");
     } finally { setTabLoading(false); }
+  }
+
+  async function postToWall() {
+    if (!wallDraft.trim() || wallPosting) return;
+    setWallPosting(true);
+    try {
+      await apiRequest("/users/" + encodeURIComponent(username) + "/wall", { method: "POST", body: JSON.stringify({ content: wallDraft.trim() }) });
+      setWallDraft("");
+      await load();
+      setActiveTab("posts");
+      Alert.alert("أنتر", "تم نشر رسالتك على الحائط.");
+    } catch (e) { Alert.alert("حائط المستخدم", e instanceof Error ? e.message : "تعذر النشر على الحائط."); }
+    finally { setWallPosting(false); }
   }
 
   async function follow() {
@@ -154,6 +169,11 @@ export default function UserProfileScreen() {
         {!user.isSelf ? <Pressable onPress={report} style={{ padding: 12 }}><Text style={{ color: theme.colors.danger }}>الإبلاغ عن هذا الحساب</Text></Pressable> : null}
       </View>
 
+      {!user.isSelf && !user.isBlocked ? <View style={{backgroundColor:theme.colors.surface,borderWidth:1,borderColor:theme.colors.border,borderRadius:15,padding:12,marginBottom:16}}>
+        <Text style={{color:theme.colors.text,textAlign:"right",fontWeight:"900",marginBottom:8}}>اكتب على حائط {user.name}</Text>
+        <TextInput value={wallDraft} onChangeText={setWallDraft} multiline maxLength={3000} placeholder="اكتب رسالة على الحائط..." placeholderTextColor={theme.colors.muted} textAlign="right" style={{color:theme.colors.text,minHeight:65,textAlignVertical:"top",backgroundColor:theme.colors.background,borderRadius:10,padding:10}}/>
+        <Pressable onPress={postToWall} disabled={!wallDraft.trim()||wallPosting} style={{backgroundColor:theme.colors.primary,padding:11,borderRadius:10,alignItems:"center",marginTop:8,opacity:!wallDraft.trim()||wallPosting?0.5:1}}><Text style={{color:theme.colors.background,fontWeight:"900"}}>{wallPosting?"جارٍ النشر...":"نشر على الحائط"}</Text></Pressable>
+      </View> : null}
       <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 7, marginBottom: 16 }}>
         {(["posts","videos","followers","following"] as UserTab[]).map(tab => {
           const labels:Record<UserTab,string>={posts:"المنشورات",videos:"الفيديوهات",followers:"المتابعون",following:"يتابعهم"};
