@@ -3,6 +3,8 @@ import { ActivityIndicator, Alert, FlatList, Image, Pressable, TextInput, View }
 import { AppText as Text } from "@/src/components/AppText";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
 import { router, useLocalSearchParams } from "expo-router";
 import { apiRequest, AnterUser } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
@@ -77,6 +79,18 @@ export default function ChatScreen() {
     }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85 });
     if (!result.canceled && result.assets?.[0]) setSelectedImage(result.assets[0]);
+  }
+
+  async function openAttachment(item: Message) {
+    if (!item.attachment) return;
+    try {
+      const safeName = item.attachment.name.replace(/[^a-zA-Z0-9._-]/g, "_") || ("anter-file-" + item.id);
+      const target = (FileSystem.documentDirectory || FileSystem.cacheDirectory || "") + safeName;
+      const downloaded = await FileSystem.downloadAsync(attachmentUrl(item.attachment.downloadPath), target, { headers: attachmentHeaders });
+      await Sharing.shareAsync(downloaded.uri, { mimeType: item.attachment.mimeType, dialogTitle: item.attachment.name });
+    } catch (e) {
+      Alert.alert("المرفق", e instanceof Error ? e.message : "تعذر تنزيل المرفق أو فتحه.");
+    }
   }
 
   async function chooseDocument() {
@@ -172,7 +186,7 @@ export default function ChatScreen() {
             </View> : null}
             {!!item.content && <Text style={{ color: theme.colors.text, textAlign: "right", lineHeight: 22 }}>{item.content}</Text>}
             {item.attachment && imageAttachment ? <Image source={{ uri: attachmentUrl(item.attachment.downloadPath), headers: attachmentHeaders }} resizeMode="cover" style={{ width: 210, height: 170, borderRadius: 10, marginTop: 7, backgroundColor: theme.colors.surface }} /> : null}
-            {item.attachment && !imageAttachment ? <Text style={{ color: theme.colors.primary, textAlign: "right", marginTop: 6 }}>📎 {item.attachment.name}</Text> : null}
+            {item.attachment && !imageAttachment ? <Pressable onPress={() => void openAttachment(item)}><Text style={{ color: theme.colors.primary, textAlign: "right", marginTop: 6 }}>📎 {item.attachment.name} · فتح</Text></Pressable> : null}
             <Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 9, marginTop: 5 }}>{new Date(item.createdAt).toLocaleTimeString()} {mine && item.isRead ? " · تمت القراءة" : ""}</Text>
           </Pressable>;
         }}
