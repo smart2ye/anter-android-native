@@ -9,7 +9,7 @@ import { PostCard, PostCardData } from "@/src/components/PostCard";
 
 type SearchUser = AnterUser & { isFollowing?: boolean; isPrivate?: boolean; followerCount?: number };
 type Reel = { id:number; publicId:string; title:string; description:string; videoUrl:string; thumbnailUrl?:string; viewCount:number; likeCount:number; commentCount:number; liked:boolean; author:SearchUser };
-type DiscoverData = { users:SearchUser[]; posts:PostCardData[]; reels:Reel[] };
+type DiscoverData = { users:SearchUser[]; posts:PostCardData[]; reels:Reel[]; trendingHashtags?:{tag:string;postCount:number}[] };
 
 const shortcuts = [
   { label:"الريلز", icon:"▶", path:"/reels", color:theme.colors.purple },
@@ -26,6 +26,7 @@ export default function ExploreScreen(){
   const [users,setUsers]=useState<SearchUser[]>([]);
   const [posts,setPosts]=useState<PostCardData[]>([]);
   const [reels,setReels]=useState<Reel[]>([]);
+  const [trendingHashtags,setTrendingHashtags]=useState<{tag:string;postCount:number}[]>([]);
   const [loading,setLoading]=useState(true);
   const [searching,setSearching]=useState(false);
   const [error,setError]=useState("");
@@ -36,7 +37,7 @@ export default function ExploreScreen(){
     setLoading(true);setError("");setIsSearch(false);
     try{
       const result=await apiRequest<DiscoverData>("/explore?limit=18");
-      setUsers(result.users||[]);setPosts(result.posts||[]);setReels(result.reels||[]);
+      setUsers(result.users||[]);setPosts(result.posts||[]);setReels(result.reels||[]);setTrendingHashtags(result.trendingHashtags||[]);
     }catch(e){setError(e instanceof Error?e.message:"تعذر تحميل الاستكشاف.");}
     finally{setLoading(false);}
   },[]);
@@ -120,8 +121,17 @@ export default function ExploreScreen(){
     {!!error?<Text style={{color:theme.colors.danger,textAlign:"right",marginBottom:12}}>{error}</Text>:null}
     {loading||searching?<ActivityIndicator color={theme.colors.primary} style={{marginVertical:14}}/>:null}
 
+    {!isSearch&&trendingHashtags.length>0?<View style={{marginBottom:20}}>
+      <Text style={{color:theme.colors.text,textAlign:"right",fontSize:18,fontWeight:"900",marginBottom:10}}>🔥 التريندات والوسوم الصاعدة</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{flexDirection:"row-reverse",gap:8}}>
+        {trendingHashtags.map(item=><Pressable key={item.tag} onPress={()=>{setQuery("#"+item.tag);void (async()=>{setSearching(true);setIsSearch(true);try{const result=await apiRequest<{posts:PostCardData[]}>("/hashtags/"+encodeURIComponent(item.tag));setUsers([]);setReels([]);setPosts(result.posts||[]);}catch(e){setError(e instanceof Error?e.message:"تعذر تحميل الوسم.");}finally{setSearching(false);}})();}} style={{backgroundColor:theme.colors.primarySoft,borderRadius:18,paddingHorizontal:13,paddingVertical:9}}>
+          <Text style={{color:theme.colors.primary,fontWeight:"900"}}>{"#"+item.tag+" · "+item.postCount}</Text>
+        </Pressable>)}
+      </ScrollView>
+    </View>:null}
+
     {users.length>0?<View style={{marginBottom:18}}>
-      <Text style={{color:theme.colors.text,textAlign:"right",fontSize:18,fontWeight:"900",marginBottom:11}}>الأشخاص</Text>
+      <Text style={{color:theme.colors.text,textAlign:"right",fontSize:18,fontWeight:"900",marginBottom:11}}>اقتراحات المتابعة · أشخاص قد يهمونك</Text>
       {users.map(item=><UserRow key={item.id} item={item}/>)}
     </View>:null}
 
@@ -143,7 +153,7 @@ export default function ExploreScreen(){
     </View>:null}
 
     {posts.length>0?<View>
-      <Text style={{color:theme.colors.text,textAlign:"right",fontSize:18,fontWeight:"900",marginBottom:11}}>{isSearch?"المنشورات":"منشورات رائجة"}</Text>
+      <Text style={{color:theme.colors.text,textAlign:"right",fontSize:18,fontWeight:"900",marginBottom:11}}>{isSearch?"نتائج المنشورات":"مقترح لك · منشورات رائجة"}</Text>
       {posts.map(post=><PostCard key={post.id} post={post}
         onAuthorPress={()=>router.push({pathname:"/user/[username]",params:{username:post.author.username}})}
         onPostPress={()=>router.push({pathname:"/post/[id]",params:{id:String(post.id)}})}
