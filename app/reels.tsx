@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, RefreshControl, Share, TextInput, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import { useEvent } from "expo";
 import * as ImagePicker from "expo-image-picker";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { apiRequest, AnterUser } from "@/src/lib/api";
@@ -14,16 +15,16 @@ type ReelComment={id:number;content:string;createdAt:string;author:AnterUser};
 function mediaUrl(value?:string){return !value?"":value.startsWith("http")?value:API_ORIGIN+value;}
 
 function ReelPlayer({url}:{url:string}){
-  const [playing,setPlaying]=useState(false);
   const player=useVideoPlayer(url,p=>{p.loop=true;p.muted=false;});
+  const {isPlaying}=useEvent(player,"playingChange",{isPlaying:player.playing});
   function toggle(){
-    if(playing){player.pause();setPlaying(false);}
-    else{player.play();setPlaying(true);}
+    if(isPlaying)player.pause();
+    else player.play();
   }
   return <Pressable onPress={toggle} style={{width:"100%",height:480,backgroundColor:"#020617",borderRadius:18,overflow:"hidden",justifyContent:"center"}}>
-    <VideoView player={player} style={{width:"100%",height:"100%"}} contentFit="cover" surfaceType="textureView"/>
+    <VideoView player={player} style={{width:"100%",height:"100%"}} contentFit="cover" surfaceType="textureView" nativeControls={false}/>
     <View style={{position:"absolute",alignSelf:"center",backgroundColor:"#0007",padding:12,borderRadius:30}}>
-      <Text style={{color:"#fff",fontSize:20}}>{playing?"Ⅱ":"▶"}</Text>
+      <Text style={{color:"#fff",fontSize:20}}>{isPlaying?"Ⅱ":"▶"}</Text>
     </View>
   </Pressable>;
 }
