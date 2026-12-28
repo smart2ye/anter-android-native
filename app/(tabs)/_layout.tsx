@@ -60,7 +60,7 @@ export default function TabsLayout() {
               <Ionicons
                 name={focused ? tabIcons.active : tabIcons.inactive}
                 size={22}
-                color={color}
+                color={String(color ?? theme.colors.muted)}
               />
             </View>
           ),
