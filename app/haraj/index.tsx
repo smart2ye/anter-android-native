@@ -38,15 +38,20 @@ export default function HarajScreen(){
   const [terms,setTerms]=useState(false);
   const [pledge,setPledge]=useState(false);
   const [images,setImages]=useState<ImagePicker.ImagePickerAsset[]>([]);
+  const [showWhatsapp,setShowWhatsapp]=useState(false);
+  const [whatsappNumber,setWhatsappNumber]=useState("");
+  const [settingsOpen,setSettingsOpen]=useState(false);
 
   const load=useCallback(async()=>{
     setLoading(true);setError("");
     try{
-      const [list,locations]=await Promise.all([
+      const [list,locations,settings]=await Promise.all([
         apiRequest<ListingResponse>("/haraj/listings"+(region?"?region="+encodeURIComponent(region):"")),
-        apiRequest<RegionResponse>("/haraj/cities")
+        apiRequest<RegionResponse>("/haraj/cities"),
+        apiRequest<{whatsappNumber:string;showWhatsapp:boolean}>("/haraj/settings")
       ]);
       setItems(list.listings||[]);setCategories(list.categories||{});setTypes(list.types||{});setConditions(list.conditions||{});setRegions(locations.regions||[]);
+      setWhatsappNumber(settings.whatsappNumber||"");setShowWhatsapp(!!settings.showWhatsapp);
     }catch(e){setError(e instanceof Error?e.message:"تعذر تحميل الحراج.");}
     finally{setLoading(false);}
   },[region]);
@@ -71,6 +76,12 @@ export default function HarajScreen(){
       if(!r.canceled)setImages((r.assets||[]).slice(0,3));
     }catch(e){Alert.alert("الصور",e instanceof Error?e.message:"تعذر اختيار الصور.");}
   }
+  async function saveSettings(){
+    try{
+      await apiRequest("/haraj/settings",{method:"POST",body:JSON.stringify({whatsappNumber,showWhatsapp})});
+      setSettingsOpen(false);Alert.alert("إعدادات الحراج","تم حفظ إعدادات واتساب.");
+    }catch(e){Alert.alert("إعدادات الحراج",e instanceof Error?e.message:"تعذر حفظ الإعدادات.");}
+  }
   async function createListing(){
     if(!title.trim()||!category||!region||!city||!images.length||!terms||!pledge){
       Alert.alert("بيانات الإعلان","أكمل العنوان والفئة والموقع والصور، ووافق على الشروط والتعهد.");return;
@@ -81,7 +92,7 @@ export default function HarajScreen(){
       form.append("title",title.trim());form.append("description",description.trim());
       form.append("category",category);form.append("listingType",listingType);form.append("condition",condition);
       form.append("region",region);form.append("city",city);form.append("price",price.trim());
-      form.append("negotiable",String(negotiable));form.append("termsAccepted","true");form.append("pledgeAccepted","true");
+      form.append("negotiable",String(negotiable));form.append("showWhatsapp",String(showWhatsapp));form.append("termsAccepted","true");form.append("pledgeAccepted","true");
       for(let i=0;i<images.length;i++){
         const asset=images[i];const response=await fetch(asset.uri);
         if(!response.ok)throw new Error("تعذر قراءة إحدى الصور.");
@@ -109,7 +120,7 @@ export default function HarajScreen(){
   return <View style={{flex:1,backgroundColor:theme.colors.background,paddingTop:48}}>
     <View style={{paddingHorizontal:18,flexDirection:"row-reverse",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
       <View><Text style={{color:theme.colors.text,fontSize:27,fontWeight:"900",textAlign:"right"}}>حراج أنتر</Text><Text style={{color:theme.colors.muted,textAlign:"right",fontSize:12}}>بيع وشراء من مجتمع أنتر</Text></View>
-      <Pressable onPress={()=>setCreating(true)} style={{backgroundColor:theme.colors.primary,borderRadius:12,padding:12}}><Text style={{color:theme.colors.background,fontWeight:"900"}}>＋ إعلان</Text></Pressable>
+      <View style={{flexDirection:"row-reverse",gap:7}}><Pressable onPress={()=>setSettingsOpen(true)} style={{backgroundColor:theme.colors.primarySoft,borderRadius:12,padding:11}}><Text style={{color:theme.colors.primary,fontWeight:"900"}}>⚙</Text></Pressable><Pressable onPress={()=>setCreating(true)} style={{backgroundColor:theme.colors.primary,borderRadius:12,padding:12}}><Text style={{color:theme.colors.background,fontWeight:"900"}}>＋ إعلان</Text></Pressable></View>
     </View>
     <View style={{paddingHorizontal:18,flexDirection:"row-reverse",gap:8,marginBottom:12}}>
       <TextInput value={query} onChangeText={setQuery} onSubmitEditing={search} placeholder="ابحث في الإعلانات..." placeholderTextColor={theme.colors.muted} textAlign="right" style={{flex:1,backgroundColor:theme.colors.surface,borderColor:theme.colors.border,borderWidth:1,borderRadius:12,padding:12,color:theme.colors.text}}/>
@@ -168,6 +179,17 @@ export default function HarajScreen(){
           {saving?<ActivityIndicator color={theme.colors.background}/>:<Text style={{color:theme.colors.background,fontWeight:"900"}}>نشر الإعلان</Text>}
         </Pressable>
       </ScrollView>
+    </Modal>
+    <Modal visible={settingsOpen} transparent animationType="fade" onRequestClose={()=>setSettingsOpen(false)}>
+      <View style={{flex:1,justifyContent:"center",backgroundColor:"#0008",padding:20}}>
+        <View style={{backgroundColor:theme.colors.surface,borderRadius:18,padding:17}}>
+          <View style={{flexDirection:"row-reverse",justifyContent:"space-between",alignItems:"center",marginBottom:12}}><Text style={{color:theme.colors.text,fontSize:18,fontWeight:"900"}}>إعدادات الحراج</Text><Pressable onPress={()=>setSettingsOpen(false)}><Text style={{color:theme.colors.muted,fontSize:22}}>×</Text></Pressable></View>
+          <Text style={{color:theme.colors.muted,textAlign:"right",marginBottom:7}}>رقم واتساب للتواصل مع المشترين</Text>
+          <TextInput value={whatsappNumber} onChangeText={setWhatsappNumber} keyboardType="phone-pad" placeholder="+967..." placeholderTextColor={theme.colors.muted} style={fieldStyle}/>
+          <View style={{flexDirection:"row-reverse",alignItems:"center",justifyContent:"space-between",paddingVertical:10}}><Text style={{color:theme.colors.text}}>إظهار واتساب في إعلاناتي</Text><Switch value={showWhatsapp} onValueChange={setShowWhatsapp}/></View>
+          <Pressable onPress={saveSettings} style={{backgroundColor:theme.colors.primary,padding:13,borderRadius:11,alignItems:"center",marginTop:10}}><Text style={{color:theme.colors.background,fontWeight:"900"}}>حفظ الإعدادات</Text></Pressable>
+        </View>
+      </View>
     </Modal>
   </View>;
 }
