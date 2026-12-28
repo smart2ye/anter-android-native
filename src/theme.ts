@@ -1,4 +1,5 @@
 export const theme = {
+  fonts: { regular: "Cairo_400Regular", semibold: "Cairo_600SemiBold", bold: "Cairo_700Bold", black: "Cairo_900Black" },
   // Official ANTER identity, aligned with the website's documented brand palette.
   brand: {
     navy: "#031E64",
