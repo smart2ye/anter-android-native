@@ -50,7 +50,7 @@ export default function ProfileScreen() {
 
   async function requestVerification() {
     try {
-      const result = await apiRequest<{ message: string }>("/settings/email/verify/request", { method: "POST" });
+      const result = await apiRequest<{ message: string }>("/verification/request", { method: "POST" });
       Alert.alert("تأكيد الحساب", result.message);
     } catch (e) {
       Alert.alert("تأكيد الحساب", e instanceof Error ? e.message : "تعذر إرسال الطلب.");
@@ -81,6 +81,15 @@ export default function ProfileScreen() {
         </View>
         <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 22, fontWeight: "800" }}>{user.name}</Text>
         <Text style={{ color: theme.colors.primary, textAlign: "right", marginTop: 6 }}>@{user.username}</Text>
+        <View style={{ flexDirection: "row-reverse", justifyContent: "center", flexWrap: "wrap", gap: 7, marginTop: 9 }}>
+          {user.isVerified ? <Text style={{ color: "#168BFF", backgroundColor: "#E8F3FF", paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, fontWeight: "900", fontSize: 11 }}>✓ موثّق</Text> : null}
+          {user.isEarlyMember ? <Text style={{ color: "#8A5B00", backgroundColor: "#FFF2C8", paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, fontWeight: "900", fontSize: 11 }}>★ عضو مبكر</Text> : null}
+          {user.isFounder ? <Text style={{ color: "#6D28D9", backgroundColor: "#F0E9FF", paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, fontWeight: "900", fontSize: 11 }}>♛ مؤسس أنتر</Text> : null}
+        </View>
+        <View style={{ flexDirection: "row-reverse", justifyContent: "center", gap: 22, marginTop: 13 }}>
+          <Text style={{ color: theme.colors.text, fontWeight: "900" }}>{(user as any).followerCount || 0} متابع</Text>
+          <Text style={{ color: theme.colors.text, fontWeight: "900" }}>{(user as any).followingCount || 0} يتابع</Text>
+        </View>
         <Text style={{ color: user.emailVerified ? theme.colors.success : theme.colors.muted, textAlign: "right", marginTop: 8, fontSize: 12 }}>{user.emailVerified ? "البريد الإلكتروني مؤكّد" : "البريد الإلكتروني بانتظار التأكيد"}</Text>
         {!user.emailVerified ? <Pressable onPress={requestVerification} style={{ alignSelf: "flex-end", paddingVertical: 8 }}><Text style={{ color: theme.colors.primary, fontWeight: "800", fontSize: 12 }}>طلب تأكيد الحساب</Text></Pressable> : null}
         {!!user.bio && <Text style={{ color: theme.colors.muted, textAlign: "right", marginTop: 14, lineHeight: 23 }}>{user.bio}</Text>}
@@ -88,6 +97,11 @@ export default function ProfileScreen() {
       </> : null}
       {!!error && <Text style={{ color: theme.colors.danger, textAlign: "right", marginTop: 12 }}>{error}</Text>}
       <Pressable onPress={() => router.push("/settings")} style={{ marginTop: 10, backgroundColor: theme.colors.surfaceRaised, borderColor: theme.colors.border, borderWidth: 1, padding: 14, borderRadius: 13, alignItems: "center" }}><Text style={{ color: theme.colors.text, fontWeight: "900" }}>الإعدادات والخصوصية والأمان</Text></Pressable>
+      <View style={{ flexDirection: "row-reverse", gap: 8, marginTop: 10 }}>
+        <Pressable onPress={() => router.push("/year-in-review")} style={{ flex: 1, backgroundColor: theme.colors.primarySoft, padding: 12, borderRadius: 11, alignItems: "center" }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>حصادي السنوي</Text></Pressable>
+        <Pressable onPress={() => router.push("/creator")} style={{ flex: 1, backgroundColor: theme.colors.primarySoft, padding: 12, borderRadius: 11, alignItems: "center" }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>لوحة المبدع</Text></Pressable>
+        <Pressable onPress={() => router.push("/haraj")} style={{ flex: 1, backgroundColor: theme.colors.primarySoft, padding: 12, borderRadius: 11, alignItems: "center" }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>الحراج</Text></Pressable>
+      </View>
 
       <View style={{ marginTop: 26 }}>
         <View style={{ flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
