@@ -17,11 +17,17 @@ export default function PostDetailScreen(){
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  const [currentUsername,setCurrentUsername]=useState("");
+  const [editing,setEditing]=useState(false);
+  const [editDraft,setEditDraft]=useState("");
 
   const load=useCallback(async()=>{
     if(!Number.isFinite(postId)||postId<=0){setError("رابط المنشور غير صالح.");setLoading(false);return;}
     setLoading(true);setError("");
-    try{setDetail(await apiRequest<Detail>("/posts/"+postId));}
+    try{
+      const [r,me]=await Promise.all([apiRequest<Detail>("/posts/"+postId),apiRequest<{user:{username:string}}>("/me")]);
+      setDetail(r);setCurrentUsername(me.user.username);setEditDraft(r.post.content||"");
+    }
     catch(e){setError(e instanceof Error?e.message:"تعذر تحميل المنشور.");}
     finally{setLoading(false);}
   },[postId]);
@@ -43,6 +49,22 @@ export default function PostDetailScreen(){
       await load();
     }catch(e){Alert.alert("التعليق",e instanceof Error?e.message:"تعذر إرسال التعليق.");}
     finally{setBusy(false);}
+  }
+  async function saveEdit(){
+    if(!editDraft.trim()||busy)return;
+    setBusy(true);
+    try{await apiRequest("/posts/"+postId,{method:"PATCH",body:JSON.stringify({content:editDraft.trim()})});setEditing(false);await load();}
+    catch(e){Alert.alert("تعديل المنشور",e instanceof Error?e.message:"تعذر حفظ التعديل.");}
+    finally{setBusy(false);}
+  }
+  function deletePost(){
+    Alert.alert("حذف المنشور","هل أنت متأكد من حذف هذا المنشور؟",[
+      {text:"إلغاء",style:"cancel"},
+      {text:"حذف",style:"destructive",onPress:async()=>{
+        try{await apiRequest("/posts/"+postId,{method:"DELETE"});router.back();}
+        catch(e){Alert.alert("حذف المنشور",e instanceof Error?e.message:"تعذر حذف المنشور.");}
+      }}
+    ]);
   }
   async function repost(){
     try{
@@ -81,6 +103,14 @@ export default function PostDetailScreen(){
         onLike={()=>void like()}
         onComments={()=>{}}
       />
+      {detail.post.author.username===currentUsername?<View style={{flexDirection:"row-reverse",gap:8,marginBottom:12}}>
+        <Pressable onPress={()=>setEditing(v=>!v)} style={{backgroundColor:theme.colors.primarySoft,padding:10,borderRadius:10}}><Text style={{color:theme.colors.primary,fontWeight:"900"}}>{editing?"إلغاء التعديل":"تعديل المنشور"}</Text></Pressable>
+        <Pressable onPress={deletePost} style={{backgroundColor:theme.colors.surfaceRaised,padding:10,borderRadius:10}}><Text style={{color:theme.colors.danger,fontWeight:"900"}}>حذف المنشور</Text></Pressable>
+      </View>:null}
+      {editing?<View style={{backgroundColor:theme.colors.surface,borderRadius:13,padding:12,marginBottom:12}}>
+        <TextInput value={editDraft} onChangeText={setEditDraft} multiline maxLength={3000} textAlign="right" textAlignVertical="top" style={{color:theme.colors.text,minHeight:90}}/>
+        <Pressable onPress={saveEdit} disabled={!editDraft.trim()||busy} style={{backgroundColor:theme.colors.primary,padding:11,borderRadius:10,alignItems:"center",marginTop:8}}><Text style={{color:theme.colors.background,fontWeight:"900"}}>{busy?"جارٍ الحفظ...":"حفظ التعديل"}</Text></Pressable>
+      </View>:null}
       <View style={{flexDirection:"row-reverse",gap:10,marginTop:-4,marginBottom:18}}>
         <Pressable onPress={repost} style={{flex:1,padding:12,borderRadius:11,backgroundColor:theme.colors.primarySoft,alignItems:"center"}}><Text style={{color:theme.colors.primary,fontWeight:"900"}}>إعادة النشر</Text></Pressable>
         <Pressable onPress={hide} style={{flex:1,padding:12,borderRadius:11,backgroundColor:theme.colors.surfaceRaised,alignItems:"center"}}><Text style={{color:theme.colors.text,fontWeight:"800"}}>إخفاء</Text></Pressable>
