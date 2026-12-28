@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Image, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Modal, Pressable, RefreshControl, ScrollView, Share, Text, TextInput, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { apiRequest } from "@/src/lib/api";
@@ -7,7 +7,7 @@ import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
 
 type Person = { id: number; username: string; name: string; avatar?: string };
-type Post = { id: number; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean; imageUrl?: string };
+type Post = { id: number; publicId?: string; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean; imageUrl?: string };
 type Story = { id: number; caption?: string; media_url?: string; viewed?: boolean; expires_at?: string };
 type StoryUser = { user: Person; stories: Story[] };
 type Comment = { id: number; content: string; author: Person; createdAt: string };
@@ -105,6 +105,23 @@ export default function HomeScreen() {
       await load();
     } catch (e) { Alert.alert("القصص", e instanceof Error ? e.message : "تعذر نشر القصة."); }
     finally { setStoryPublishing(false); }
+  }
+
+  async function sharePost(post: Post) {
+    if (!post.publicId) {
+      Alert.alert("مشاركة المنشور", "هذا المنشور لا يحتوي على رابط عام بعد. حدّث الخلاصة وحاول مرة أخرى.");
+      return;
+    }
+    const url = `${API_ORIGIN}/p/${encodeURIComponent(post.publicId)}`;
+    try {
+      await Share.share({
+        title: "منشور على ANTER",
+        message: `شاهد هذا المنشور على أنتر:\n${url}`,
+        url,
+      });
+    } catch (e) {
+      Alert.alert("مشاركة المنشور", e instanceof Error ? e.message : "تعذرت مشاركة الرابط.");
+    }
   }
 
   async function toggleLike(post: Post) {
@@ -211,6 +228,7 @@ export default function HomeScreen() {
           <View style={{ flexDirection: "row-reverse", gap: 22 }}>
             <Pressable onPress={() => toggleLike(post)}><Text style={{ color: post.liked ? theme.colors.primary : theme.colors.muted, fontWeight: "800" }}>{post.liked ? "♥" : "♡"} {post.likeCount}</Text></Pressable>
             <Pressable onPress={() => openComments(post)}><Text style={{ color: theme.colors.primary, fontWeight: "800" }}>التعليقات {post.commentCount}</Text></Pressable>
+            <Pressable onPress={() => sharePost(post)}><Text style={{ color: theme.colors.primary, fontWeight: "800" }}>↗ مشاركة الرابط</Text></Pressable>
           </View>
           {commenting === post.id ? <View style={{ marginTop: 12 }}>
             {comments.map(c => <View key={c.id} style={{ paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}><Text style={{ color: theme.colors.primary, textAlign: "right", fontWeight: "800" }}>{c.author.name}</Text><Text style={{ color: theme.colors.text, textAlign: "right", marginTop: 3 }}>{c.content}</Text></View>)}
