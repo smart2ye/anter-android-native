@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, TextInput, View } from "react-native";
+import { AppText as Text } from "@/src/components/AppText";
 import { router, useLocalSearchParams } from "expo-router";
 import { apiRequest, AnterUser } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
