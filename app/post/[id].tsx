@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView, Share, TextInput, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { theme } from "@/src/theme";
@@ -20,6 +20,7 @@ export default function PostDetailScreen(){
   const [currentUsername,setCurrentUsername]=useState("");
   const [editing,setEditing]=useState(false);
   const [editDraft,setEditDraft]=useState("");
+  const [menuVisible,setMenuVisible]=useState(false);
 
   const load=useCallback(async()=>{
     if(!Number.isFinite(postId)||postId<=0){setError("رابط المنشور غير صالح.");setLoading(false);return;}
@@ -109,20 +110,26 @@ export default function PostDetailScreen(){
         onLike={()=>void like()}
         onComments={()=>Alert.alert("التعليقات","قسم التعليقات موجود أسفل المنشور.")}
         onShare={()=>void sharePost()}
+        onMorePress={()=>setMenuVisible(true)}
       />
-      {detail.post.author.username===currentUsername?<View style={{flexDirection:"row-reverse",gap:8,marginBottom:12}}>
-        <Pressable onPress={()=>setEditing(v=>!v)} style={{backgroundColor:theme.colors.primarySoft,padding:10,borderRadius:10}}><Text style={{color:theme.colors.primary,fontWeight:"900"}}>{editing?"إلغاء التعديل":"تعديل المنشور"}</Text></Pressable>
-        <Pressable onPress={deletePost} style={{backgroundColor:theme.colors.surfaceRaised,padding:10,borderRadius:10}}><Text style={{color:theme.colors.danger,fontWeight:"900"}}>حذف المنشور</Text></Pressable>
-      </View>:null}
+      
       {editing?<View style={{backgroundColor:theme.colors.surface,borderRadius:13,padding:12,marginBottom:12}}>
         <TextInput value={editDraft} onChangeText={setEditDraft} multiline maxLength={3000} textAlign="right" textAlignVertical="top" style={{color:theme.colors.text,minHeight:90}}/>
         <Pressable onPress={saveEdit} disabled={!editDraft.trim()||busy} style={{backgroundColor:theme.colors.primary,padding:11,borderRadius:10,alignItems:"center",marginTop:8}}><Text style={{color:theme.colors.background,fontWeight:"900"}}>{busy?"جارٍ الحفظ...":"حفظ التعديل"}</Text></Pressable>
       </View>:null}
-      <View style={{flexDirection:"row-reverse",gap:10,marginTop:-4,marginBottom:18}}>
-        <Pressable onPress={repost} style={{flex:1,padding:12,borderRadius:11,backgroundColor:theme.colors.primarySoft,alignItems:"center"}}><Text style={{color:theme.colors.primary,fontWeight:"900"}}>إعادة النشر</Text></Pressable>
-        <Pressable onPress={hide} style={{flex:1,padding:12,borderRadius:11,backgroundColor:theme.colors.surfaceRaised,alignItems:"center"}}><Text style={{color:theme.colors.text,fontWeight:"800"}}>إخفاء</Text></Pressable>
-        <Pressable onPress={report} style={{padding:12,borderRadius:11,backgroundColor:theme.colors.surfaceRaised,alignItems:"center"}}><Text style={{color:theme.colors.danger,fontWeight:"800"}}>إبلاغ</Text></Pressable>
-      </View>
+      <Modal visible={menuVisible} transparent animationType="fade" onRequestClose={()=>setMenuVisible(false)}>
+        <Pressable onPress={()=>setMenuVisible(false)} style={{flex:1,backgroundColor:"rgba(0,0,0,0.35)",justifyContent:"flex-start",alignItems:"flex-end",paddingTop:110,paddingHorizontal:20}}>
+          <Pressable onPress={()=>{}} style={{width:230,backgroundColor:theme.colors.surface,borderRadius:16,borderWidth:1,borderColor:theme.colors.border,padding:8,elevation:8}}>
+            {detail.post.author.username===currentUsername?<>
+              <Pressable onPress={()=>{setMenuVisible(false);setEditing(v=>!v);}} style={{padding:13,borderRadius:10}}><Text style={{color:theme.colors.primary,textAlign:"right",fontWeight:"800"}}>{editing?"إلغاء التعديل":"✎  تعديل المنشور"}</Text></Pressable>
+              <Pressable onPress={()=>{setMenuVisible(false);deletePost();}} style={{padding:13,borderRadius:10}}><Text style={{color:theme.colors.danger,textAlign:"right",fontWeight:"800"}}>حذف المنشور</Text></Pressable>
+            </>:null}
+            <Pressable onPress={()=>{setMenuVisible(false);void repost();}} style={{padding:13,borderRadius:10}}><Text style={{color:theme.colors.text,textAlign:"right",fontWeight:"800"}}>إعادة النشر</Text></Pressable>
+            <Pressable onPress={()=>{setMenuVisible(false);hide();}} style={{padding:13,borderRadius:10}}><Text style={{color:theme.colors.text,textAlign:"right",fontWeight:"800"}}>إخفاء المنشور</Text></Pressable>
+            {detail.post.author.username!==currentUsername?<Pressable onPress={()=>{setMenuVisible(false);report();}} style={{padding:13,borderRadius:10}}><Text style={{color:theme.colors.danger,textAlign:"right",fontWeight:"800"}}>الإبلاغ عن المنشور</Text></Pressable>:null}
+          </Pressable>
+        </Pressable>
+      </Modal>
       <Text style={{color:theme.colors.text,textAlign:"right",fontSize:19,fontWeight:"900",marginBottom:10}}>التعليقات ({detail.post.commentCount||detail.comments.length})</Text>
       {detail.comments.map(item=><View key={item.id} style={{backgroundColor:theme.colors.surface,borderColor:theme.colors.border,borderWidth:1,borderRadius:13,padding:12,marginBottom:8}}>
         <Pressable onPress={()=>router.push({pathname:"/user/[username]",params:{username:item.author.username}})}><Text style={{color:theme.colors.primary,textAlign:"right",fontWeight:"900"}}>{item.author.name}</Text><Text style={{color:theme.colors.muted,textAlign:"right",fontSize:11}}>{"@"+item.author.username}</Text></Pressable>
