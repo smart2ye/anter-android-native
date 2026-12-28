@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, Pressable, TextInput, View } from "react-native";
 import { AppText as Text } from "@/src/components/AppText";
 import * as ImagePicker from "expo-image-picker";
+import * as DocumentPicker from "expo-document-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { apiRequest, AnterUser } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
@@ -36,6 +37,7 @@ export default function ChatScreen() {
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [selectedImage, setSelectedImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -77,18 +79,42 @@ export default function ChatScreen() {
     if (!result.canceled && result.assets?.[0]) setSelectedImage(result.assets[0]);
   }
 
+  async function chooseDocument() {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ["application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/zip"],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (!result.canceled && result.assets?.[0]) {
+        setSelectedFile(result.assets[0]);
+        setSelectedImage(null);
+      setSelectedFile(null);
+      }
+    } catch (e) { Alert.alert("المرفقات", e instanceof Error ? e.message : "تعذر اختيار الملف."); }
+  }
+
+  async function appendPickedFile(form: FormData, asset: DocumentPicker.DocumentPickerAsset) {
+    const response = await fetch(asset.uri);
+    if (!response.ok) throw new Error("تعذر قراءة الملف المختار.");
+    const blob = await response.blob();
+    if (!blob.size) throw new Error("الملف فارغ أو غير متاح.");
+    form.append("attachment", blob, asset.name || "anter-document.pdf");
+  }
+
   async function send() {
     const content = draft.trim();
-    if ((!content && !selectedImage) || sending) return;
+    if ((!content && !selectedImage && !selectedFile) || sending) return;
     setSending(true);
     setError("");
     try {
       let result: { message: Message };
-      if (selectedImage) {
+      if (selectedImage || selectedFile) {
         const form = new FormData();
         form.append("content", content);
-        await appendPickedImage(form, "attachment", selectedImage);
-        result = await apiRequest<{ message: Message }>(`/conversations/${encodeURIComponent(username)}/messages`, { method: "POST", body: form });
+        if (selectedImage) await appendPickedImage(form, "attachment", selectedImage);
+        if (selectedFile) await appendPickedFile(form, selectedFile);
+        result = await apiRequest<{ message: Message }>("/conversations/" + encodeURIComponent(username) + "/messages", { method: "POST", body: form });
       } else {
         result = await apiRequest<{ message: Message }>(`/conversations/${encodeURIComponent(username)}/messages`, {
           method: "POST", body: JSON.stringify({ content, ...(replyTo ? { parentId: replyTo.id } : {}) }),
@@ -159,9 +185,14 @@ export default function ChatScreen() {
         <Pressable onPress={() => setSelectedImage(null)}><Text style={{ color: theme.colors.danger }}>إزالة الصورة ×</Text></Pressable>
         <Image source={{ uri: selectedImage.uri }} style={{ width: 58, height: 58, borderRadius: 8 }} />
       </View> : null}
+      {selectedFile ? <View style={{ marginHorizontal: 12, padding: 8, flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: theme.colors.surfaceRaised, borderRadius: 10 }}>
+        <Pressable onPress={() => setSelectedFile(null)}><Text style={{ color: theme.colors.danger }}>إزالة الملف ×</Text></Pressable>
+        <Text numberOfLines={1} style={{ color: theme.colors.text, flex: 1, textAlign: "right" }}>📎 {selectedFile.name}</Text>
+      </View> : null}
       <View style={{ padding: 10, flexDirection: "row", gap: 7, alignItems: "flex-end", borderTopWidth: 1, borderTopColor: theme.colors.border }}>
-        <Pressable onPress={chooseImage} style={{ padding: 10, borderRadius: 12, backgroundColor: theme.colors.surfaceRaised }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>＋</Text></Pressable>
-        <Pressable disabled={sending || (!draft.trim() && !selectedImage)} onPress={send} style={{ backgroundColor: theme.colors.primary, borderRadius: 13, justifyContent: "center", paddingHorizontal: 15, paddingVertical: 13, opacity: sending || (!draft.trim() && !selectedImage) ? 0.5 : 1 }}>
+        <Pressable onPress={chooseImage} style={{ padding: 10, borderRadius: 12, backgroundColor: theme.colors.surfaceRaised }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>صورة</Text></Pressable>
+        <Pressable onPress={chooseDocument} style={{ padding: 10, borderRadius: 12, backgroundColor: theme.colors.surfaceRaised }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>ملف</Text></Pressable>
+        <Pressable disabled={sending || (!draft.trim() && !selectedImage && !selectedFile)} onPress={send} style={{ backgroundColor: theme.colors.primary, borderRadius: 13, justifyContent: "center", paddingHorizontal: 15, paddingVertical: 13, opacity: sending || (!draft.trim() && !selectedImage && !selectedFile) ? 0.5 : 1 }}>
           <Text style={{ color: theme.colors.background, fontWeight: "900" }}>{sending ? "..." : "إرسال"}</Text>
         </Pressable>
         <TextInput value={draft} onChangeText={setDraft} placeholder="اكتب رسالة..." placeholderTextColor={theme.colors.muted} multiline textAlign="right" style={{ flex: 1, maxHeight: 110, color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 14, paddingHorizontal: 13, paddingVertical: 10 }} />
