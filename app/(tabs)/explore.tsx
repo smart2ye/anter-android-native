@@ -134,7 +134,7 @@ export default function ExploreScreen(){
         {reels.slice(0,8).map(reel=><Pressable key={reel.id} onPress={()=>router.push({pathname:"/reels",params:{videoId:String(reel.id)}})} style={{width:132}}>
           <View style={{height:174,borderRadius:14,overflow:"hidden",backgroundColor:theme.colors.surfaceRaised,alignItems:"center",justifyContent:"center"}}>
             {reel.thumbnailUrl?<Image source={{uri:mediaUrl(reel.thumbnailUrl)}} style={{width:"100%",height:"100%"}} resizeMode="cover"/>:<Text style={{color:theme.colors.primary,fontSize:32}}>▶</Text>}
-            <View style={{position:"absolute",bottom:7,right:7,backgroundColor:"#0009",paddingHorizontal:7,paddingVertical:3,borderRadius:8}}><Text style={{color:"#fff",fontSize:10}>▶ {reel.viewCount||0}</Text></View>
+            <View style={{position:"absolute",bottom:7,right:7,backgroundColor:"#0009",paddingHorizontal:7,paddingVertical:3,borderRadius:8}}><Text style={{color:"#fff",fontSize:10}}>▶ {reel.viewCount||0}</Text></View>
           </View>
           <Text numberOfLines={2} style={{color:theme.colors.text,textAlign:"right",fontWeight:"800",marginTop:6}}>{reel.title||reel.description||"ريل على أنتر"}</Text>
           <Text style={{color:theme.colors.muted,textAlign:"right",fontSize:11}>{"@"+reel.author?.username}</Text>
