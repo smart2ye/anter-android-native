@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, TextInput, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { theme } from "@/src/theme";
@@ -67,6 +67,12 @@ export default function PostDetailScreen(){
       }}
     ]);
   }
+  async function sharePost(){
+    if(!detail?.post.publicId)return;
+    const url="https://anter-1.onrender.com/p/"+encodeURIComponent(detail.post.publicId);
+    try{await Share.share({title:"منشور على أنتر",message:"شاهد هذا المنشور على أنتر:\n"+url,url});}
+    catch(e){Alert.alert("المشاركة",e instanceof Error?e.message:"تعذرت المشاركة.");}
+  }
   async function repost(){
     try{
       const r=await apiRequest<{reposted:boolean;count:number}>("/posts/"+postId+"/repost",{method:"POST"});
@@ -103,6 +109,7 @@ export default function PostDetailScreen(){
         onAuthorPress={()=>router.push({pathname:"/user/[username]",params:{username:detail.post.author.username}})}
         onLike={()=>void like()}
         onComments={()=>scrollRef.current?.scrollToEnd({animated:true})}
+        onShare={()=>void sharePost()}
       />
       {detail.post.author.username===currentUsername?<View style={{flexDirection:"row-reverse",gap:8,marginBottom:12}}>
         <Pressable onPress={()=>setEditing(v=>!v)} style={{backgroundColor:theme.colors.primarySoft,padding:10,borderRadius:10}}><Text style={{color:theme.colors.primary,fontWeight:"900"}}>{editing?"إلغاء التعديل":"تعديل المنشور"}</Text></Pressable>
