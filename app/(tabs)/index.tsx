@@ -6,7 +6,7 @@ import { apiRequest } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
 
-type Person = { id: number; username: string; name: string; avatar?: string; isVerified?: boolean; isEarlyMember?: boolean };
+type Person = { id: number; username: string; name: string; avatar?: string; isVerified?: boolean; isEarlyMember?: boolean; isFounder?: boolean };
 type Post = { id: number; publicId?: string; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean; imageUrl?: string };
 type Story = { id: number; caption?: string; media_url?: string; viewed?: boolean; expires_at?: string };
 type StoryUser = { user: Person; stories: Story[] };
@@ -21,11 +21,12 @@ async function appendPickedImage(form: FormData, field: string, asset: ImagePick
 }
 
 function UserBadges({ person, compact = false }: { person?: Person; compact?: boolean }) {
-  if (!person?.isVerified && !person?.isEarlyMember) return null;
+  if (!person?.isVerified && !person?.isEarlyMember && !person?.isFounder) return null;
   const size = compact ? 13 : 15;
   return <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginLeft: 5 }}>
     {person.isVerified ? <View accessibilityLabel="حساب موثّق" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: "#168BFF", alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: compact ? 9 : 10, lineHeight: size, fontWeight: "900" }}>✓</Text></View> : null}
     {person.isEarlyMember ? <View accessibilityLabel="عضو مبكر" style={{ width: size, height: size, borderRadius: 4, backgroundColor: "#E5A923", alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#172033", fontSize: compact ? 9 : 10, lineHeight: size, fontWeight: "900" }}>★</Text></View> : null}
+    {person.isFounder ? <View accessibilityLabel="مؤسس أنتر" style={{ width: size + 1, height: size + 1, borderRadius: 5, backgroundColor: "#7C3AED", borderWidth: 1, borderColor: "#C4B5FD", alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: compact ? 9 : 10, lineHeight: size, fontWeight: "900" }}>♛</Text></View> : null}
   </View>;
 }
 
