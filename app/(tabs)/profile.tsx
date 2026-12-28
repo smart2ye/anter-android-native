@@ -44,7 +44,7 @@ export default function ProfileScreen() {
   async function requestVerification() {
     try {
       const result = await apiRequest<{ message: string }>("/verification/request", { method: "POST" });
-      Alert.alert("تأكيد الحساب", result.message);
+      Alert.alert("تأكيد الحساب", result.message || "طلب التوثيق قيد المراجعة بالفعل.");
     } catch (e) {
       Alert.alert("تأكيد الحساب", e instanceof Error ? e.message : "تعذر إرسال الطلب.");
     }
