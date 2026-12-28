@@ -5,13 +5,13 @@ import { useFocusEffect, router } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { theme } from "@/src/theme";
 
-type Privacy={profileVisibility:string;wallVisibility:string;hideFollowers:boolean;showOnlineStatus:boolean;messagePrivacy:string};
+type Privacy={profileVisibility:string;wallVisibility:string;hideFollowers:boolean;showOnlineStatus:boolean;messagePrivacy:string;mentionPrivacy:string};
 type Device={id:number;deviceName:string;createdAt:string;lastUsedAt?:string;isCurrent:boolean};
 type Blocked={id:number;username:string;name:string};
 
 const colors=theme.colors;
 export default function SettingsScreen(){
- const [privacy,setPrivacy]=useState<Privacy>({profileVisibility:"public",wallVisibility:"public",hideFollowers:false,showOnlineStatus:true,messagePrivacy:"everyone"});
+ const [privacy,setPrivacy]=useState<Privacy>({profileVisibility:"public",wallVisibility:"public",hideFollowers:false,showOnlineStatus:true,messagePrivacy:"everyone",mentionPrivacy:"followers_only"});
  const [devices,setDevices]=useState<Device[]>([]);
  const [blocked,setBlocked]=useState<Blocked[]>([]);
  const [currentPassword,setCurrentPassword]=useState("");
@@ -68,6 +68,7 @@ export default function SettingsScreen(){
    {choice("من يمكنه رؤية ملفك؟","profileVisibility",[{label:"الجميع",value:"public"},{label:"المتابعون",value:"followers"}])}
    {choice("من يمكنه الكتابة على حائطك؟","wallVisibility",[{label:"الجميع",value:"public"},{label:"المتابعون",value:"followers"},{label:"متابعة متبادلة",value:"mutual"},{label:"لا أحد",value:"none"}])}
    {choice("من يمكنه مراسلتك؟","messagePrivacy",[{label:"الجميع",value:"everyone"},{label:"المتابعون",value:"followers"},{label:"لا أحد",value:"none"}])}
+   {choice("من يمكنه الإشارة إليك؟","mentionPrivacy",[{label:"الجميع",value:"everyone"},{label:"المتابعون فقط",value:"followers_only"},{label:"لا أحد",value:"nobody"}])}
    <View style={{flexDirection:"row-reverse",alignItems:"center",justifyContent:"space-between",paddingVertical:8}}><Text style={{color:colors.text}}>إخفاء قائمة المتابعين</Text><Switch value={privacy.hideFollowers} onValueChange={v=>void update("hideFollowers",v)} trackColor={{true:colors.primary}}/></View>
    <View style={{flexDirection:"row-reverse",alignItems:"center",justifyContent:"space-between",paddingVertical:8}}><Text style={{color:colors.text}}>إظهار حالة الاتصال</Text><Switch value={privacy.showOnlineStatus} onValueChange={v=>void update("showOnlineStatus",v)} trackColor={{true:colors.primary}}/></View>
   </View>
