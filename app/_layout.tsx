@@ -25,6 +25,7 @@ export default function RootLayout() {
         <Stack.Screen name="haraj/index" />
         <Stack.Screen name="haraj/[publicId]" />
         <Stack.Screen name="haraj-chat/[publicId]/[username]" />
+        <Stack.Screen name="haraj-conversations" />
         <Stack.Screen name="moments/index" />
         <Stack.Screen name="moments/[id]" />
         <Stack.Screen name="year-in-review" />
