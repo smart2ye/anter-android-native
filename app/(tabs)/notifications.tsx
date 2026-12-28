@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, View } from "react-native";
+import { AppText as Text } from "@/src/components/AppText";
 import { router, useFocusEffect } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
