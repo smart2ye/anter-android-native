@@ -11,6 +11,8 @@ type Profile = AnterUser & { isFollowing: boolean; isFollowedBy: boolean; isBloc
 type Person = { id: number; username: string; name: string; avatar?: string; isVerified?: boolean; isEarlyMember?: boolean; isFounder?: boolean };
 type Post = { id: number; publicId?: string; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean; imageUrl?: string };
 type Comment = { id: number; content: string; author: Person; createdAt: string };
+type UserTab = "posts" | "videos" | "followers" | "following";
+type UserVideo = { id:number; title:string; description:string; thumbnailUrl?:string; viewCount:number; likeCount:number; publicId:string };
 
 function Avatar({ person, size = 42 }: { person: Person; size?: number }) {
   const uri = person.avatar ? (person.avatar.startsWith("http") ? person.avatar : API_ORIGIN + person.avatar) : "";
@@ -30,6 +32,10 @@ export default function UserProfileScreen() {
   const [commenting, setCommenting] = useState<number | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentDraft, setCommentDraft] = useState("");
+  const [activeTab, setActiveTab] = useState<UserTab>("posts");
+  const [videos, setVideos] = useState<UserVideo[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [tabLoading, setTabLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -46,6 +52,22 @@ export default function UserProfileScreen() {
   }, [username]);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function selectTab(tab: UserTab) {
+    setActiveTab(tab);
+    setTabLoading(true);
+    try {
+      if (tab === "videos") {
+        const r = await apiRequest<{videos:UserVideo[]}>("/users/" + encodeURIComponent(username) + "/videos");
+        setVideos(r.videos || []);
+      } else if (tab === "followers" || tab === "following") {
+        const r = await apiRequest<{users:Person[]}>("/users/" + encodeURIComponent(username) + "/" + tab);
+        setPeople(r.users || []);
+      }
+    } catch (e) {
+      Alert.alert("الملف الشخصي", e instanceof Error ? e.message : "تعذر تحميل هذا القسم.");
+    } finally { setTabLoading(false); }
+  }
 
   async function follow() {
     if (!user || busy) return;
