@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
+import { AppText as Text } from "@/src/components/AppText";
 import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
 
