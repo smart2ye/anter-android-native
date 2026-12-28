@@ -30,7 +30,6 @@ export default function ExploreScreen(){
   const [searching,setSearching]=useState(false);
   const [error,setError]=useState("");
   const [busyUser,setBusyUser]=useState<string|null>(null);
-  const [busyPost,setBusyPost]=useState<number|null>(null);
   const [isSearch,setIsSearch]=useState(false);
 
   const loadExplore=useCallback(async()=>{
@@ -70,12 +69,10 @@ export default function ExploreScreen(){
   }
 
   async function toggleLike(post:PostCardData){
-    setBusyPost(post.id);
     try{
       const result=await apiRequest<{liked:boolean;likeCount:number}>("/posts/"+post.id+"/like",{method:"POST",body:JSON.stringify({reaction:"like"})});
       setPosts(old=>old.map(item=>item.id===post.id?{...item,liked:result.liked,likeCount:result.likeCount}:item));
     }catch(e){Alert.alert("التفاعل",e instanceof Error?e.message:"تعذر تسجيل الإعجاب.");}
-    finally{setBusyPost(null);}
   }
 
   async function sharePost(post:PostCardData){
