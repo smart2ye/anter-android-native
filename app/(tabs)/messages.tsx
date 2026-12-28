@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, View } from "react-native";
+import { AppText as Text } from "@/src/components/AppText";
 import { router, useFocusEffect } from "expo-router";
 import { apiRequest, AnterUser } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
@@ -35,7 +36,7 @@ export default function MessagesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: 54, paddingHorizontal: 16 }}>
-      <Text style={{ color: theme.colors.text, fontSize: 27, fontWeight: "900", textAlign: "right", marginBottom: 15 }}>الرسائل</Text>
+      <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", marginBottom: 15 }}><Text style={{ color: theme.colors.text, fontSize: 27, fontWeight: "900", textAlign: "right" }}>الرسائل</Text><Pressable onPress={() => router.push("/haraj-conversations")} style={{ backgroundColor: theme.colors.primarySoft, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10 }}><Text style={{ color: theme.colors.primary, fontWeight: "900", fontSize: 12 }}>محادثات الحراج</Text></Pressable></View>
       {online.length ? <View style={{ marginBottom: 16 }}>
         <Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900", marginBottom: 9 }}>المتصلون الآن</Text>
         <FlatList horizontal inverted showsHorizontalScrollIndicator={false} data={online} keyExtractor={item => String(item.user.id)}

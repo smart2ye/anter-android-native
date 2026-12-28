@@ -5,7 +5,7 @@
     "scheme": "anter",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "android": {
       "package": "com.smart2ye.anter",
@@ -22,31 +22,61 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "assets/anter-icon.png",
-        "backgroundColor": "#080D2D"
+        "backgroundColor": "#031E64"
       }
     },
     "plugins": [
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "node_modules/@expo-google-fonts/cairo/400Regular/Cairo_400Regular.ttf",
+            "node_modules/@expo-google-fonts/cairo/600SemiBold/Cairo_600SemiBold.ttf",
+            "node_modules/@expo-google-fonts/cairo/700Bold/Cairo_700Bold.ttf",
+            "node_modules/@expo-google-fonts/cairo/900Black/Cairo_900Black.ttf"
+          ]
+        }
+      ],
       "expo-router",
-      ["expo-secure-store", { "configureAndroidBackup": true }],
-      ["expo-image-picker", {
-        "photosPermission": "يحتاج أنتر إلى الوصول إلى الصور والفيديو التي تختارها لنشرها.",
-        "cameraPermission": "يحتاج أنتر إلى الكاميرا عند التقاط صورة أو فيديو.",
-        "microphonePermission": "يحتاج أنتر إلى الميكروفون عند تسجيل فيديو أو مقطع صوتي."
-      }],
-      ["expo-camera", {
-        "cameraPermission": "يحتاج أنتر إلى الكاميرا لالتقاط الصور والفيديو.",
-        "microphonePermission": "يحتاج أنتر إلى الميكروفون لتسجيل الصوت.",
-        "recordAudioAndroid": true
-      }],
-      ["expo-location", {
-        "locationWhenInUsePermission": "يستخدم أنتر موقعك فقط عند اختيار مشاركة موقعك."
-      }],
-      ["expo-contacts", {
-        "contactsPermission": "يتيح أنتر الوصول إلى جهات الاتصال بعد موافقتك لمساعدتك في العثور على أصدقائك."
-      }],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "يحتاج أنتر إلى الوصول إلى الصور والفيديو التي تختارها لنشرها.",
+          "cameraPermission": "يحتاج أنتر إلى الكاميرا عند التقاط صورة أو فيديو.",
+          "microphonePermission": "يحتاج أنتر إلى الميكروفون عند تسجيل فيديو أو مقطع صوتي."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "يحتاج أنتر إلى الكاميرا لالتقاط الصور والفيديو.",
+          "microphonePermission": "يحتاج أنتر إلى الميكروفون لتسجيل الصوت.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "يستخدم أنتر موقعك فقط عند اختيار مشاركة موقعك."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "يتيح أنتر الوصول إلى جهات الاتصال بعد موافقتك لمساعدتك في العثور على أصدقائك."
+        }
+      ],
       "expo-notifications"
     ],
-    "experiments": { "typedRoutes": true },
+    "experiments": {
+      "typedRoutes": true
+    },
     "icon": "assets/anter-icon.png"
   }
 }

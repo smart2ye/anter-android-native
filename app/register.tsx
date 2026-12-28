@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { AppText as Text } from "@/src/components/AppText";
 import { router } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { session } from "@/src/lib/session";

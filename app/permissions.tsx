@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, View } from "react-native";
+import { AppText as Text } from "@/src/components/AppText";
 import * as ImagePicker from "expo-image-picker";
 import { Camera } from "expo-camera";
 import * as Location from "expo-location";

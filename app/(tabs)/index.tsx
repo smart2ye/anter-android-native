@@ -1,12 +1,15 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Image, Modal, Pressable, RefreshControl, ScrollView, Share, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Linking, Modal, Pressable, RefreshControl, ScrollView, Share, TextInput, View } from "react-native";
+import { AppText as Text } from "@/src/components/AppText";
 import { router, useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { apiRequest } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
+import { PostCard } from "@/src/components/PostCard";
+import { UserBadges } from "@/src/components/UserBadges";
 
-type Person = { id: number; username: string; name: string; avatar?: string };
+type Person = { id: number; username: string; name: string; avatar?: string; isVerified?: boolean; isEarlyMember?: boolean; isFounder?: boolean; isFollowing?: boolean };
 type Post = { id: number; publicId?: string; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean; imageUrl?: string };
 type Story = { id: number; caption?: string; media_url?: string; viewed?: boolean; expires_at?: string };
 type StoryUser = { user: Person; stories: Story[] };
@@ -51,6 +54,7 @@ export default function HomeScreen() {
         apiRequest<{ users: StoryUser[] }>("/stories"),
       ]);
       setPosts(feed.posts || []);
+      setFollowing(Object.fromEntries((feed.posts || []).map(post => [post.author.username, !!post.author.isFollowing])));
       setStories(storyFeed.users || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر تحميل الخلاصة.");
@@ -105,6 +109,25 @@ export default function HomeScreen() {
       await load();
     } catch (e) { Alert.alert("القصص", e instanceof Error ? e.message : "تعذر نشر القصة."); }
     finally { setStoryPublishing(false); }
+  }
+
+  const [following, setFollowing] = useState<Record<string, boolean>>({});
+  const [followBusy, setFollowBusy] = useState<Record<string, boolean>>({});
+
+  async function openPost(post: Post) {
+    router.push({ pathname: "/post/[id]", params: { id: String(post.id) } });
+  }
+
+  async function toggleFollow(username: string) {
+    if (followBusy[username]) return;
+    setFollowBusy(old => ({ ...old, [username]: true }));
+    try {
+      const isFollowing = !!following[username];
+      const result = await apiRequest<{ isFollowing: boolean }>(`/users/${encodeURIComponent(username)}/follow`, { method: isFollowing ? "DELETE" : "POST" });
+      setFollowing(old => ({ ...old, [username]: result.isFollowing }));
+    } catch (e) {
+      Alert.alert("المتابعة", e instanceof Error ? e.message : "تعذر تحديث المتابعة.");
+    } finally { setFollowBusy(old => ({ ...old, [username]: false })); }
   }
 
   async function sharePost(post: Post) {
@@ -206,7 +229,7 @@ export default function HomeScreen() {
         {stories.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, flexDirection: "row-reverse" }}>
           {stories.map(item => <Pressable key={item.user.id} onPress={() => openStory(item)} style={{ width: 82, alignItems: "center" }}>
             <View style={{ padding: 3, borderRadius: 40, borderWidth: 2, borderColor: item.stories.some(s => !s.viewed) ? theme.colors.primary : theme.colors.border }}><Avatar person={item.user} size={58} /></View>
-            <Text numberOfLines={1} style={{ color: theme.colors.text, fontSize: 11, marginTop: 6 }}>{item.user.name || item.user.username}</Text>
+            <View style={{ flexDirection: "row-reverse", alignItems: "center", marginTop: 6 }}><Text numberOfLines={1} style={{ color: theme.colors.text, fontSize: 11 }}>{item.user.name || item.user.username}</Text><UserBadges person={item.user} compact /></View>
             <Text style={{ color: theme.colors.muted, fontSize: 10 }}>{item.stories.length} قصة</Text>
           </Pressable>)}
         </ScrollView> : <Text style={{ color: theme.colors.muted, textAlign: "right", backgroundColor: theme.colors.surface, padding: 16, borderRadius: 14 }}>لا توجد قصص نشطة من حسابات تتابعها حاليًا.</Text>}
@@ -217,25 +240,27 @@ export default function HomeScreen() {
         {!!error && <Text style={{ color: theme.colors.danger, textAlign: "right", marginBottom: 10 }}>{error}</Text>}
         {loading && !posts.length ? <ActivityIndicator color={theme.colors.primary} /> : null}
         {!loading && !posts.length ? <View style={{ backgroundColor: theme.colors.surface, borderRadius: 18, borderWidth: 1, borderColor: theme.colors.border, padding: 22 }}><Text style={{ color: theme.colors.text, textAlign: "center", fontWeight: "900", fontSize: 17 }}>ابدأ الحكاية الأولى</Text><Text style={{ color: theme.colors.muted, textAlign: "center", marginTop: 8, lineHeight: 22 }}>لا توجد منشورات من الحسابات التي تتابعها بعد. يمكنك نشر أول منشور من الأعلى.</Text></View> : null}
-        {posts.map(post => <View key={post.id} style={{ backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 18, padding: 14, marginBottom: 12 }}>
-          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10 }}>
-            <Pressable onPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })}><Avatar person={post.author} size={42} /></Pressable>
-            <Pressable onPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })} style={{ flex: 1 }}><Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900" }}>{post.author.name}</Text><Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 11 }}>@{post.author.username}</Text></Pressable>
-          </View>
-          <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 15, lineHeight: 25, marginTop: 13 }}>{post.content}</Text>
-          {post.imageUrl ? <Image source={{ uri: post.imageUrl.startsWith("http") ? post.imageUrl : API_ORIGIN + post.imageUrl }} resizeMode="cover" style={{ width: "100%", height: 220, borderRadius: 14, marginTop: 12, backgroundColor: theme.colors.surfaceRaised }} /> : null}
-          <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 12 }} />
-          <View style={{ flexDirection: "row-reverse", gap: 22 }}>
-            <Pressable onPress={() => toggleLike(post)}><Text style={{ color: post.liked ? theme.colors.primary : theme.colors.muted, fontWeight: "800" }}>{post.liked ? "♥" : "♡"} {post.likeCount}</Text></Pressable>
-            <Pressable onPress={() => openComments(post)}><Text style={{ color: theme.colors.primary, fontWeight: "800" }}>التعليقات {post.commentCount}</Text></Pressable>
-            <Pressable onPress={() => sharePost(post)}><Text style={{ color: theme.colors.primary, fontWeight: "800" }}>↗ مشاركة الرابط</Text></Pressable>
-          </View>
+        {posts.map(post => <PostCard key={post.id} post={post}
+          onAuthorPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })}
+          onPostPress={() => void openPost(post)}
+          onLike={() => void toggleLike(post)}
+          onComments={() => void openComments(post)}
+          onShare={() => void sharePost(post)}
+          onFollow={() => void toggleFollow(post.author.username)}
+          following={!!following[post.author.username]}
+          followBusy={!!followBusy[post.author.username]}>
           {commenting === post.id ? <View style={{ marginTop: 12 }}>
-            {comments.map(c => <View key={c.id} style={{ paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}><Text style={{ color: theme.colors.primary, textAlign: "right", fontWeight: "800" }}>{c.author.name}</Text><Text style={{ color: theme.colors.text, textAlign: "right", marginTop: 3 }}>{c.content}</Text></View>)}
+            {comments.map(comment => <View key={comment.id} style={{ paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
+              <Text style={{ color: theme.colors.primary, textAlign: "right", fontWeight: "800" }}>{comment.author.name}</Text>
+              <Text style={{ color: theme.colors.text, textAlign: "right", marginTop: 3 }}>{comment.content}</Text>
+            </View>)}
             <TextInput value={commentDraft} onChangeText={setCommentDraft} placeholder="اكتب تعليقك..." placeholderTextColor={theme.colors.muted} textAlign="right" style={{ color: theme.colors.text, marginTop: 10, padding: 10, backgroundColor: theme.colors.background, borderRadius: 10 }} />
-            <View style={{ flexDirection: "row-reverse", gap: 12, marginTop: 8 }}><Pressable onPress={sendComment}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>إرسال</Text></Pressable><Pressable onPress={() => setCommenting(null)}><Text style={{ color: theme.colors.muted }}>إغلاق</Text></Pressable></View>
+            <View style={{ flexDirection: "row-reverse", gap: 12, marginTop: 8 }}>
+              <Pressable onPress={sendComment}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>إرسال</Text></Pressable>
+              <Pressable onPress={() => setCommenting(null)}><Text style={{ color: theme.colors.muted }}>إغلاق</Text></Pressable>
+            </View>
           </View> : null}
-        </View>)}
+        </PostCard>)}
       </View>
       <Text style={{ color: theme.colors.muted, fontSize: 11, textAlign: "center", marginTop: 10 }}>ANTER · أكثر من مجرد شبكة اجتماعية</Text>
     </ScrollView>
