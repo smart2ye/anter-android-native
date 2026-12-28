@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Image, Modal, Pressable, RefreshControl, ScrollView, Share, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Linking, Modal, Pressable, RefreshControl, ScrollView, Share, Text, TextInput, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { apiRequest } from "@/src/lib/api";
@@ -105,6 +105,31 @@ export default function HomeScreen() {
       await load();
     } catch (e) { Alert.alert("القصص", e instanceof Error ? e.message : "تعذر نشر القصة."); }
     finally { setStoryPublishing(false); }
+  }
+
+  const [following, setFollowing] = useState<Record<string, boolean>>({});
+  const [followBusy, setFollowBusy] = useState<Record<string, boolean>>({});
+
+  async function openPost(post: Post) {
+    if (!post.publicId) {
+      Alert.alert("فتح المنشور", "لا يتوفر رابط عام لهذا المنشور حاليًا.");
+      return;
+    }
+    const url = `${API_ORIGIN}/p/${encodeURIComponent(post.publicId)}`;
+    try { await Linking.openURL(url); }
+    catch { Alert.alert("فتح المنشور", "تعذر فتح رابط المنشور."); }
+  }
+
+  async function toggleFollow(username: string) {
+    if (followBusy[username]) return;
+    setFollowBusy(old => ({ ...old, [username]: true }));
+    try {
+      const isFollowing = !!following[username];
+      const result = await apiRequest<{ isFollowing: boolean }>(`/users/${encodeURIComponent(username)}/follow`, { method: isFollowing ? "DELETE" : "POST" });
+      setFollowing(old => ({ ...old, [username]: result.isFollowing }));
+    } catch (e) {
+      Alert.alert("المتابعة", e instanceof Error ? e.message : "تعذر تحديث المتابعة.");
+    } finally { setFollowBusy(old => ({ ...old, [username]: false })); }
   }
 
   async function sharePost(post: Post) {
@@ -222,8 +247,13 @@ export default function HomeScreen() {
             <Pressable onPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })}><Avatar person={post.author} size={42} /></Pressable>
             <Pressable onPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })} style={{ flex: 1 }}><Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900" }}>{post.author.name}</Text><Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 11 }}>@{post.author.username}</Text></Pressable>
           </View>
-          <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 15, lineHeight: 25, marginTop: 13 }}>{post.content}</Text>
-          {post.imageUrl ? <Image source={{ uri: post.imageUrl.startsWith("http") ? post.imageUrl : API_ORIGIN + post.imageUrl }} resizeMode="cover" style={{ width: "100%", height: 220, borderRadius: 14, marginTop: 12, backgroundColor: theme.colors.surfaceRaised }} /> : null}
+          <Pressable onPress={() => openPost(post)}>
+            <Text style={{ color: theme.colors.text, textAlign: "right", fontSize: 15, lineHeight: 25, marginTop: 13 }}>{post.content}</Text>
+            {post.imageUrl ? <Image source={{ uri: post.imageUrl.startsWith("http") ? post.imageUrl : API_ORIGIN + post.imageUrl }} resizeMode="cover" style={{ width: "100%", height: 220, borderRadius: 14, marginTop: 12, backgroundColor: theme.colors.surfaceRaised }} /> : null}
+          </Pressable>
+          {post.author.username ? <Pressable disabled={!!followBusy[post.author.username]} onPress={() => toggleFollow(post.author.username)} style={{ alignSelf: "flex-end", marginTop: 9, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 7, backgroundColor: following[post.author.username] ? theme.colors.surfaceRaised : theme.colors.primary, opacity: followBusy[post.author.username] ? 0.55 : 1 }}>
+            <Text style={{ color: following[post.author.username] ? theme.colors.text : theme.colors.background, fontWeight: "900", fontSize: 12 }}>{followBusy[post.author.username] ? "..." : following[post.author.username] ? "تتابعه" : "＋ متابعة"}</Text>
+          </Pressable> : null}
           <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 12 }} />
           <View style={{ flexDirection: "row-reverse", gap: 22 }}>
             <Pressable onPress={() => toggleLike(post)}><Text style={{ color: post.liked ? theme.colors.primary : theme.colors.muted, fontWeight: "800" }}>{post.liked ? "♥" : "♡"} {post.likeCount}</Text></Pressable>
