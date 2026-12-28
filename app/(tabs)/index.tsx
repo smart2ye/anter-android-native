@@ -114,13 +114,7 @@ export default function HomeScreen() {
   const [followBusy, setFollowBusy] = useState<Record<string, boolean>>({});
 
   async function openPost(post: Post) {
-    if (!post.publicId) {
-      Alert.alert("فتح المنشور", "لا يتوفر رابط عام لهذا المنشور حاليًا.");
-      return;
-    }
-    const url = `${API_ORIGIN}/p/${encodeURIComponent(post.publicId)}`;
-    try { await Linking.openURL(url); }
-    catch { Alert.alert("فتح المنشور", "تعذر فتح رابط المنشور."); }
+    router.push({ pathname: "/post/[id]", params: { id: String(post.id) } });
   }
 
   async function toggleFollow(username: string) {
