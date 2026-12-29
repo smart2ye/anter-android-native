@@ -167,7 +167,7 @@ export default function PostDetailScreen(){
       </Modal>
       <Text style={{color:theme.colors.text,textAlign:"right",fontSize:19,fontWeight:"900",marginBottom:10}}>التعليقات ({detail.post.commentCount||detail.comments.length})</Text>
       {detail.comments.map(item=><View key={item.id} style={{backgroundColor:theme.colors.surface,borderColor:theme.colors.border,borderWidth:1,borderRadius:13,padding:12,marginBottom:9}}>
-        <Pressable onPress={()=>router.push({pathname:"/user/[username]",params:{username:item.author.username}})}><Text style={{color:theme.colors.primary,textAlign:"right",fontWeight:"900"}}>{item.author.name}</Text><Text style={{color:theme.colors.muted,textAlign:"right",fontSize:11}>{"@"+item.author.username}</Text></Pressable>
+        <Pressable onPress={()=>router.push({pathname:"/user/[username]",params:{username:item.author.username}})}><View><Text style={{color:theme.colors.primary,textAlign:"right",fontWeight:"900"}}>{item.author.name}</Text><Text style={{color:theme.colors.muted,textAlign:"right",fontSize:11}>{"@"+item.author.username}</Text></View></Pressable>
         <Text style={{color:theme.colors.text,textAlign:"right",lineHeight:23,marginTop:7}}>{item.content}</Text>
         <View style={{flexDirection:"row-reverse",gap:18,marginTop:9}}>
           <Pressable onPress={()=>void toggleCommentLike(item)}><Text style={{color:item.liked?"#e11d48":theme.colors.muted,fontWeight:"800"}}>{item.liked?"♥":"♡"} {item.likeCount||0}</Text></Pressable>
