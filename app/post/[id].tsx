@@ -29,8 +29,8 @@ export default function PostDetailScreen(){
     if(!Number.isFinite(postId)||postId<=0){setError("رابط المنشور غير صالح.");setLoading(false);return;}
     setLoading(true);setError("");
     try{
-      const [r,me]=await Promise.all([apiRequest<Detail>("/posts/"+postId),apiRequest<{user:{username:string}}>("/me")]);
-      setDetail(r);setCurrentUsername(me.user.username);setEditDraft(r.post.content||"");
+      const [r,comments,me]=await Promise.all([apiRequest<{post:PostCardData}>("/posts/"+postId),apiRequest<{comments:Comment[]}>("/posts/"+postId+"/comments"),apiRequest<{user:{username:string}}>("/me")]);
+      setDetail({post:r.post,comments:comments.comments||[]});setCurrentUsername(me.user.username);setEditDraft(r.post.content||"");
     }
     catch(e){setError(e instanceof Error?e.message:"تعذر تحميل المنشور.");}
     finally{setLoading(false);}
