@@ -10,6 +10,10 @@
 - قراءة الملف الشخصي والمحادثات من Mobile API.
 - لا يستخدم WebView ولا يغيّر مستودع الخادم.
 
+## التوثيق
+- [توثيق المشروع وخريطة الوظائف وخطة الإطلاق](docs/PROJECT_DOCUMENTATION.md)
+- [حالة واجهات Mobile API](docs/API_STATUS.md)
+
 ## المتطلبات
 - Node.js >= 22.13
 - pnpm 10 أو npm حديث
@@ -19,6 +23,12 @@
 ```bash
 pnpm install
 pnpm start
+```
+
+## فحوص أساسية
+```bash
+pnpm typecheck
+pnpm doctor
 ```
 
 ## بناء Android
