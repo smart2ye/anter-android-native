@@ -27,6 +27,15 @@
     },
     "plugins": [
       [
+        "expo-splash-screen",
+        {
+          "image": "./assets/anter-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#031E64"
+        }
+      ],
+      [
         "expo-font",
         {
           "fonts": [
@@ -77,6 +86,11 @@
     "experiments": {
       "typedRoutes": true
     },
-    "icon": "assets/anter-icon.png"
+    "icon": "assets/anter-icon.png",
+    "splash": {
+      "image": "./assets/anter-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#031E64"
+    }
   }
 }
