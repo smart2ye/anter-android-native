@@ -124,7 +124,7 @@ export default function ReelsScreen(){
   },[]);
   const onViewableItemsChanged=useRef(({viewableItems}:Parameters<NonNullable<ComponentProps<typeof FlatList<Reel>>["onViewableItemsChanged"]>>[0])=>{
     const visible=viewableItems.find(x=>x.isViewable&&x.index!==null);
-    if(visible&&visible.index!==null)setActiveIndex(visible.index);
+    if(visible&&typeof visible.index==="number")setActiveIndex(visible.index);
   }).current;
   const viewabilityConfig=useRef({itemVisiblePercentThreshold:80}).current;
   const renderItem=({item,index}:{item:Reel;index:number})=><ReelItem item={item} active={screenFocused&&index===activeIndex} pageHeight={pageHeight} onView={()=>markViewed(item.id)} onLike={()=>void like(item)} onComments={()=>void openComments(item)} onShare={()=>void share(item)} onAuthor={()=>router.push({pathname:"/user/[username]",params:{username:item.author.username}})}/>;
