@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { Linking, Pressable, ScrollView, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { AppText as Text } from "@/src/components/AppText";
 import { theme } from "@/src/theme";
@@ -28,9 +28,7 @@ export default function AboutScreen() {
         <Text style={{ color: colors.primary, fontWeight: "800" }}>رجوع ←</Text>
       </Pressable>
       <View style={{ alignItems: "center", marginBottom: 22 }}>
-        <View style={{ width: 92, height: 92, borderRadius: 25, backgroundColor: "#031E64", alignItems: "center", justifyContent: "center", marginBottom: 12 }}>
-          <Text style={{ color: "#4FD8FF", fontSize: 42, fontWeight: "900" }}>A</Text>
-        </View>
+        <Image source={{ uri: "https://anter-1.onrender.com/static/img/logo.png" }} style={{ width: 92, height: 92, borderRadius: 25, marginBottom: 12 }} resizeMode="contain" />
         <Text style={{ color: colors.text, fontSize: 28, fontWeight: "900" }}>عن أنتر</Text>
         <Text style={{ color: colors.muted, textAlign: "center", marginTop: 6 }}>أكثر من مجرد شبكة اجتماعية</Text>
         <View style={{ backgroundColor: colors.primarySoft, borderRadius: 20, paddingHorizontal: 13, paddingVertical: 6, marginTop: 12 }}>
