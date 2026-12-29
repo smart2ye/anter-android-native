@@ -2,6 +2,18 @@ name: Build ANTER Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "src/**"
+      - "assets/**"
+      - "components/**"
+      - "hooks/**"
+      - "package.json"
+      - "app.json"
+      - "tsconfig.json"
+      - ".github/workflows/android-apk.yml"
   push:
     branches: [main]
     paths:

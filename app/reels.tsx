@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, RefreshControl, Share, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, RefreshControl, Share, TextInput, View, useWindowDimensions } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useEvent } from "expo";
 import * as ImagePicker from "expo-image-picker";
 import { VideoView, useVideoPlayer } from "expo-video";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiRequest, AnterUser } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
@@ -14,18 +15,24 @@ type ReelComment={id:number;content:string;createdAt:string;author:AnterUser};
 
 function mediaUrl(value?:string){return !value?"":value.startsWith("http")?value:API_ORIGIN+value;}
 
-function ReelPlayer({url}:{url:string}){
+function ReelPlayer({url,isActive}:{url:string;isActive:boolean}){
   const player=useVideoPlayer(url,p=>{p.loop=true;p.muted=false;});
   const {isPlaying}=useEvent(player,"playingChange",{isPlaying:player.playing});
+
+  useEffect(()=>{
+    if(isActive) player.play();
+    else player.pause();
+    return ()=>{player.pause();};
+  },[isActive,player]);
+
   function toggle(){
     if(isPlaying)player.pause();
-    else player.play();
+    else if(isActive)player.play();
   }
-  return <Pressable onPress={toggle} style={{width:"100%",height:480,backgroundColor:"#020617",borderRadius:18,overflow:"hidden",justifyContent:"center"}}>
+
+  return <Pressable onPress={toggle} style={{flex:1,width:"100%",backgroundColor:"#020617",justifyContent:"center"}}>
     <VideoView player={player} style={{width:"100%",height:"100%"}} contentFit="cover" surfaceType="textureView" nativeControls={false}/>
-    <View style={{position:"absolute",alignSelf:"center",backgroundColor:"#0007",padding:12,borderRadius:30}}>
-      <Text style={{color:"#fff",fontSize:20}}>{isPlaying?"Ⅱ":"▶"}</Text>
-    </View>
+    {!isPlaying?<View pointerEvents="none" style={{position:"absolute",alignSelf:"center",backgroundColor:"#0008",padding:16,borderRadius:40}}><Text style={{color:"#fff",fontSize:28}}>▶</Text></View>:null}
   </Pressable>;
 }
 
@@ -38,15 +45,28 @@ export default function ReelsScreen(){
   const [comments,setComments]=useState<ReelComment[]>([]);
   const [draft,setDraft]=useState("");
   const [commentBusy,setCommentBusy]=useState(false);
+  const [activeIndex,setActiveIndex]=useState(0);
+  const [screenFocused,setScreenFocused]=useState(true);
   const viewedIds=useRef<Set<number>>(new Set());
+  const {height}=useWindowDimensions();
+  const insets=useSafeAreaInsets();
+  const headerHeight=58;
+  const pageHeight=Math.max(320,height-insets.top-insets.bottom-headerHeight);
 
   const load=useCallback(async()=>{
     setLoading(true);setError("");
-    try{const r=await apiRequest<{reels:Reel[]}>("/videos/reels?limit=20");setItems(r.reels||[]);}
-    catch(e){setError(e instanceof Error?e.message:"تعذر تحميل الريلز.");}
+    try{
+      const r=await apiRequest<{reels:Reel[]}>("/videos/reels?limit=20");
+      setItems(r.reels||[]);
+      setActiveIndex(0);
+    }catch(e){setError(e instanceof Error?e.message:"تعذر تحميل الريلز.");}
     finally{setLoading(false);}
   },[]);
-  useFocusEffect(useCallback(()=>{void load();},[load]));
+  useFocusEffect(useCallback(()=>{
+    setScreenFocused(true);
+    void load();
+    return ()=>setScreenFocused(false);
+  },[load]));
 
   async function upload(){
     try{
@@ -96,16 +116,46 @@ export default function ReelsScreen(){
     catch(e){Alert.alert("المشاركة",e instanceof Error?e.message:"تعذرت المشاركة.");}
   }
 
-  const markViewed=useCallback((id:number)=>{if(viewedIds.current.has(id))return;viewedIds.current.add(id);void apiRequest("/videos/"+id+"/view",{method:"POST"}).catch(()=>{});},[]);
-  const renderItem=({item}:{item:Reel})=><ReelItem item={item} onView={()=>markViewed(item.id)} onLike={()=>void like(item)} onComments={()=>void openComments(item)} onShare={()=>void share(item)} onAuthor={()=>router.push({pathname:"/user/[username]",params:{username:item.author.username}})}/>;
+  const markViewed=useCallback((id:number)=>{
+    if(viewedIds.current.has(id))return;
+    viewedIds.current.add(id);
+    void apiRequest("/videos/"+id+"/view",{method:"POST"}).catch(()=>{});
+  },[]);
+  const onViewableItemsChanged=useRef(({viewableItems}:{viewableItems:Array<{item:Reel;index:number|null;isViewable:boolean}>})=>{
+    const visible=viewableItems.find(x=>x.isViewable&&x.index!==null);
+    if(visible&&visible.index!==null)setActiveIndex(visible.index);
+  }).current;
+  const viewabilityConfig=useRef({itemVisiblePercentThreshold:80}).current;
+  const renderItem=({item,index}:{item:Reel;index:number})=><ReelItem item={item} active={screenFocused&&index===activeIndex} pageHeight={pageHeight} onView={()=>markViewed(item.id)} onLike={()=>void like(item)} onComments={()=>void openComments(item)} onShare={()=>void share(item)} onAuthor={()=>router.push({pathname:"/user/[username]",params:{username:item.author.username}})}/>;
 
-  return <View style={{flex:1,backgroundColor:theme.colors.background,paddingTop:48}}>
-    <View style={{flexDirection:"row-reverse",alignItems:"center",justifyContent:"space-between",paddingHorizontal:18,marginBottom:14}}>
-      <View><Text style={{color:theme.colors.text,fontSize:27,fontWeight:"900",textAlign:"right"}}>ريلز أنتر</Text><Text style={{color:theme.colors.muted,textAlign:"right",fontSize:12}}>مقاطع قصيرة من مجتمع أنتر</Text></View>
-      <Pressable onPress={upload} disabled={uploading} style={{backgroundColor:theme.colors.primary,borderRadius:12,paddingHorizontal:13,paddingVertical:11}}><Text style={{color:theme.colors.background,fontWeight:"900"}}>{uploading?"جارٍ الرفع...":"＋ ريل"}</Text></Pressable>
+  return <View style={{flex:1,backgroundColor:"#020617",paddingTop:insets.top}}>
+    <View style={{height:headerHeight,flexDirection:"row-reverse",alignItems:"center",justifyContent:"space-between",paddingHorizontal:18,backgroundColor:"#020617"}}>
+      <View><Text style={{color:"#fff",fontSize:23,fontWeight:"900",textAlign:"right"}}>ريلز أنتر</Text><Text style={{color:"#cbd5e1",textAlign:"right",fontSize:11}}>اسحب للأعلى لمشاهدة المزيد</Text></View>
+      <Pressable onPress={upload} disabled={uploading} style={{backgroundColor:theme.colors.primary,borderRadius:12,paddingHorizontal:13,paddingVertical:10,opacity:uploading?0.6:1}}><Text style={{color:theme.colors.background,fontWeight:"900"}}>{uploading?"جارٍ الرفع...":"＋ ريل"}</Text></Pressable>
     </View>
-    {!!error?<Text style={{color:theme.colors.danger,textAlign:"right",paddingHorizontal:18,marginBottom:10}}>{error}</Text>:null}
-    <FlatList data={items} keyExtractor={x=>String(x.id)} renderItem={renderItem} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme.colors.primary}/>} contentContainerStyle={{paddingHorizontal:14,paddingBottom:40}} ListEmptyComponent={loading?<ActivityIndicator color={theme.colors.primary}/>:<Text style={{color:theme.colors.muted,textAlign:"center",marginTop:50}}>لا توجد ريلز بعد. كن أول من ينشر مقطعاً.</Text>}/>
+    {!!error?<Text style={{color:"#fca5a5",textAlign:"center",padding:10}}>{error}</Text>:null}
+    <FlatList
+      data={items}
+      keyExtractor={x=>String(x.id)}
+      renderItem={renderItem}
+      extraData={activeIndex}
+      pagingEnabled
+      snapToInterval={pageHeight}
+      snapToAlignment="start"
+      decelerationRate="fast"
+      disableIntervalMomentum
+      showsVerticalScrollIndicator={false}
+      onViewableItemsChanged={onViewableItemsChanged}
+      viewabilityConfig={viewabilityConfig}
+      initialNumToRender={2}
+      maxToRenderPerBatch={2}
+      windowSize={3}
+      removeClippedSubviews
+      getItemLayout={(_,index)=>({length:pageHeight,offset:pageHeight*index,index})}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme.colors.primary}/>}
+      ListEmptyComponent={loading?<ActivityIndicator color={theme.colors.primary} style={{marginTop:40}}/>:<Text style={{color:"#cbd5e1",textAlign:"center",marginTop:50}}>لا توجد ريلز بعد. كن أول من ينشر مقطعاً.</Text>}
+    />
+    <View style={{height:insets.bottom,backgroundColor:"#020617"}}/>
     <Modal visible={!!commentsFor} transparent animationType="slide" onRequestClose={()=>setCommentsFor(null)}>
       <View style={{flex:1,justifyContent:"flex-end",backgroundColor:"#0008"}}>
         <View style={{backgroundColor:theme.colors.surface,borderTopLeftRadius:22,borderTopRightRadius:22,padding:18,maxHeight:"78%"}}>
@@ -127,16 +177,21 @@ export default function ReelsScreen(){
   </View>;
 }
 
-function ReelItem({item,onView,onLike,onComments,onShare,onAuthor}:{item:Reel;onView:()=>void;onLike:()=>void;onComments:()=>void;onShare:()=>void;onAuthor:()=>void}){
-  useEffect(()=>{onView();},[onView]);
-  return <View style={{marginBottom:18,backgroundColor:theme.colors.surface,borderColor:theme.colors.border,borderWidth:1,borderRadius:20,padding:10}}>
-    <ReelPlayer url={mediaUrl(item.videoUrl)}/>
-    <Pressable onPress={onAuthor} style={{alignSelf:"flex-end",paddingTop:10}}><Text style={{color:theme.colors.text,fontWeight:"900"}}>{item.author.name}  ·  @{item.author.username}</Text></Pressable>
-    {!!item.description?<Text style={{color:theme.colors.text,textAlign:"right",lineHeight:23,marginTop:6}}>{item.description}</Text>:null}
-    <View style={{flexDirection:"row-reverse",gap:20,marginTop:12}}>
-      <Pressable onPress={onLike}><Text style={{color:item.liked?theme.colors.primary:theme.colors.muted,fontWeight:"900"}}>{item.liked?"♥":"♡"} {item.likeCount}</Text></Pressable>
-      <Pressable onPress={onComments}><Text style={{color:theme.colors.primary,fontWeight:"800"}}>التعليقات {item.commentCount}</Text></Pressable>
-      <Pressable onPress={onShare}><Text style={{color:theme.colors.primary,fontWeight:"800"}}>مشاركة ↗</Text></Pressable>
+function ReelItem({item,active,pageHeight,onView,onLike,onComments,onShare,onAuthor}:{item:Reel;active:boolean;pageHeight:number;onView:()=>void;onLike:()=>void;onComments:()=>void;onShare:()=>void;onAuthor:()=>void}){
+  useEffect(()=>{if(active)onView();},[active,onView]);
+  return <View style={{height:pageHeight,width:"100%",backgroundColor:"#020617",overflow:"hidden"}}>
+    <ReelPlayer url={mediaUrl(item.videoUrl)} isActive={active}/>
+    <View pointerEvents="box-none" style={{position:"absolute",left:0,right:0,bottom:18+0,flexDirection:"row",alignItems:"flex-end",justifyContent:"space-between",paddingHorizontal:16}}>
+      <View style={{flex:1,paddingRight:14}}>
+        <Pressable onPress={onAuthor} style={{alignSelf:"flex-end",paddingVertical:8}}><Text style={{color:"#fff",fontWeight:"900",textShadowColor:"#000",textShadowRadius:5}}>{item.author.name}  ·  @{item.author.username}</Text></Pressable>
+        {!!item.description?<Text numberOfLines={3} style={{color:"#fff",textAlign:"right",lineHeight:22,textShadowColor:"#000",textShadowRadius:5}}>{item.description}</Text>:null}
+        <Text style={{color:"#e2e8f0",textAlign:"right",fontSize:11,marginTop:7}}>▶ {item.viewCount} مشاهدة</Text>
+      </View>
+      <View style={{alignItems:"center",gap:22,paddingBottom:8}}>
+        <Pressable onPress={onLike} style={{alignItems:"center"}}><Text style={{color:item.liked?"#fb7185":"#fff",fontSize:30}}>♥</Text><Text style={{color:"#fff",fontSize:12,fontWeight:"800"}}>{item.likeCount}</Text></Pressable>
+        <Pressable onPress={onComments} style={{alignItems:"center"}}><Text style={{color:"#fff",fontSize:27}}>▢</Text><Text style={{color:"#fff",fontSize:12,fontWeight:"800"}}>{item.commentCount}</Text></Pressable>
+        <Pressable onPress={onShare} style={{alignItems:"center"}}><Text style={{color:"#fff",fontSize:26}}>↗</Text><Text style={{color:"#fff",fontSize:12,fontWeight:"800"}}>مشاركة</Text></Pressable>
+      </View>
     </View>
   </View>;
 }
