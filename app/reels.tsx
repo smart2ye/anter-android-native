@@ -46,6 +46,7 @@ export default function ReelsScreen(){
   const [draft,setDraft]=useState("");
   const [commentBusy,setCommentBusy]=useState(false);
   const [activeIndex,setActiveIndex]=useState(0);
+  const [screenFocused,setScreenFocused]=useState(true);
   const viewedIds=useRef<Set<number>>(new Set());
   const {height}=useWindowDimensions();
   const insets=useSafeAreaInsets();
@@ -61,7 +62,11 @@ export default function ReelsScreen(){
     }catch(e){setError(e instanceof Error?e.message:"تعذر تحميل الريلز.");}
     finally{setLoading(false);}
   },[]);
-  useFocusEffect(useCallback(()=>{void load();},[load]));
+  useFocusEffect(useCallback(()=>{
+    setScreenFocused(true);
+    void load();
+    return ()=>setScreenFocused(false);
+  },[load]));
 
   async function upload(){
     try{
@@ -121,7 +126,7 @@ export default function ReelsScreen(){
     if(visible&&visible.index!==null)setActiveIndex(visible.index);
   }).current;
   const viewabilityConfig=useRef({itemVisiblePercentThreshold:80}).current;
-  const renderItem=({item,index}:{item:Reel;index:number})=><ReelItem item={item} active={index===activeIndex} pageHeight={pageHeight} onView={()=>markViewed(item.id)} onLike={()=>void like(item)} onComments={()=>void openComments(item)} onShare={()=>void share(item)} onAuthor={()=>router.push({pathname:"/user/[username]",params:{username:item.author.username}})}/>;
+  const renderItem=({item,index}:{item:Reel;index:number})=><ReelItem item={item} active={screenFocused&&index===activeIndex} pageHeight={pageHeight} onView={()=>markViewed(item.id)} onLike={()=>void like(item)} onComments={()=>void openComments(item)} onShare={()=>void share(item)} onAuthor={()=>router.push({pathname:"/user/[username]",params:{username:item.author.username}})}/>;
 
   return <View style={{flex:1,backgroundColor:"#020617",paddingTop:insets.top}}>
     <View style={{height:headerHeight,flexDirection:"row-reverse",alignItems:"center",justifyContent:"space-between",paddingHorizontal:18,backgroundColor:"#020617"}}>
