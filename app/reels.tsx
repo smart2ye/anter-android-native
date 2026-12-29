@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, RefreshControl, Share, TextInput, View, useWindowDimensions } from "react-native";
-import type { ViewToken } from "react-native";
+import type { ComponentProps } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { useEvent } from "expo";
 import * as ImagePicker from "expo-image-picker";
@@ -122,7 +122,7 @@ export default function ReelsScreen(){
     viewedIds.current.add(id);
     void apiRequest("/videos/"+id+"/view",{method:"POST"}).catch(()=>{});
   },[]);
-  const onViewableItemsChanged=useRef(({viewableItems}:{viewableItems:ViewToken[];changed:ViewToken[]})=>{
+  const onViewableItemsChanged=useRef(({viewableItems}:Parameters<NonNullable<ComponentProps<typeof FlatList<Reel>>["onViewableItemsChanged"]>>[0])=>{
     const visible=viewableItems.find(x=>x.isViewable&&x.index!==null);
     if(visible&&visible.index!==null)setActiveIndex(visible.index);
   }).current;
