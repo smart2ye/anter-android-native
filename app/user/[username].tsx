@@ -89,7 +89,7 @@ export default function UserProfileScreen() {
     setBusy(true);
     try {
       const result = await apiRequest<{ isFollowing: boolean }>("/users/" + encodeURIComponent(username) + "/follow", { method: user.isFollowing ? "DELETE" : "POST" });
-      setUser({ ...user, isFollowing: result.isFollowing });
+      setUser({ ...user, isFollowing: result.isFollowing, followerCount: Math.max(0, (user.followerCount || 0) + (result.isFollowing ? 1 : -1)) });
     } catch (e) {
       Alert.alert("المتابعة", e instanceof Error ? e.message : "تعذر تحديث المتابعة.");
     } finally { setBusy(false); }
