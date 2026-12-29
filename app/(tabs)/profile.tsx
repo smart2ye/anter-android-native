@@ -87,8 +87,8 @@ export default function ProfileScreen() {
           {user.isFounder ? <Text style={{ color: "#6D28D9", backgroundColor: "#F0E9FF", paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, fontWeight: "900", fontSize: 11 }}>♛ مؤسس أنتر</Text> : null}
         </View>
         <View style={{ flexDirection: "row-reverse", justifyContent: "center", gap: 22, marginTop: 13 }}>
-          <Text style={{ color: theme.colors.text, fontWeight: "900" }}>{(user as any).followerCount || 0} متابع</Text>
-          <Text style={{ color: theme.colors.text, fontWeight: "900" }}>{(user as any).followingCount || 0} يتابع</Text>
+          <Text style={{ color: theme.colors.text, fontWeight: "900" }}>{user.followerCount || 0} متابع</Text>
+          <Text style={{ color: theme.colors.text, fontWeight: "900" }}>{user.followingCount || 0} يتابع</Text>
         </View>
         <Text style={{ color: user.emailVerified ? theme.colors.success : theme.colors.muted, textAlign: "right", marginTop: 8, fontSize: 12 }}>{user.emailVerified ? "البريد الإلكتروني مؤكّد" : "البريد الإلكتروني بانتظار التأكيد"}</Text>
         {!user.emailVerified ? <Pressable onPress={requestVerification} style={{ alignSelf: "flex-end", paddingVertical: 8 }}><Text style={{ color: theme.colors.primary, fontWeight: "800", fontSize: 12 }}>طلب تأكيد الحساب</Text></Pressable> : null}

@@ -44,6 +44,7 @@ export type AnterUser = {
   isPrivate?: boolean;
   followerCount?: number;
   followingCount?: number;
+  hideFollowers?: boolean;
 };
 
 export type Conversation = {

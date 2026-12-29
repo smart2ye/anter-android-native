@@ -6,8 +6,9 @@ import { apiRequest, AnterUser } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
 import { PostCard } from "@/src/components/PostCard";
+import { UserBadges } from "@/src/components/UserBadges";
 
-type Profile = AnterUser & { isFollowing: boolean; isFollowedBy: boolean; isBlocked: boolean; isSelf: boolean; isPrivate?: boolean; followerCount?:number; followingCount?:number; isVerified?:boolean; isFounder?:boolean; isEarlyMember?:boolean };
+type Profile = AnterUser & { isFollowing: boolean; isFollowedBy: boolean; isBlocked: boolean; isSelf: boolean; isPrivate?: boolean; hideFollowers?: boolean; followerCount?:number; followingCount?:number; isVerified?:boolean; isFounder?:boolean; isEarlyMember?:boolean };
 type Person = { id: number; username: string; name: string; avatar?: string; isVerified?: boolean; isEarlyMember?: boolean; isFounder?: boolean };
 type Post = { id: number; publicId?: string; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean; imageUrl?: string };
 type Comment = { id: number; content: string; author: Person; createdAt: string };
@@ -89,7 +90,7 @@ export default function UserProfileScreen() {
     setBusy(true);
     try {
       const result = await apiRequest<{ isFollowing: boolean }>("/users/" + encodeURIComponent(username) + "/follow", { method: user.isFollowing ? "DELETE" : "POST" });
-      setUser({ ...user, isFollowing: result.isFollowing });
+      setUser({ ...user, isFollowing: result.isFollowing, followerCount: Math.max(0, (user.followerCount || 0) + (result.isFollowing ? 1 : -1)) });
     } catch (e) {
       Alert.alert("المتابعة", e instanceof Error ? e.message : "تعذر تحديث المتابعة.");
     } finally { setBusy(false); }
@@ -154,10 +155,8 @@ export default function UserProfileScreen() {
         </View>
         <Text style={{ color: theme.colors.text, fontSize: 24, fontWeight: "900", marginTop: 14 }}>{user.name}</Text>
         <Text style={{ color: theme.colors.primary, marginTop: 4 }}>@{user.username}</Text>
-        <View style={{flexDirection:"row-reverse",gap:7,marginTop:8,flexWrap:"wrap",justifyContent:"center"}}>
-          {user.isVerified?<Text style={{color:"#168BFF",backgroundColor:"#E8F3FF",paddingHorizontal:8,paddingVertical:3,borderRadius:7,fontSize:10,fontWeight:"900"}}>✓ موثّق</Text>:null}
-          {user.isEarlyMember?<Text style={{color:"#8A5B00",backgroundColor:"#FFF2C8",paddingHorizontal:8,paddingVertical:3,borderRadius:7,fontSize:10,fontWeight:"900"}}>★ عضو مبكر</Text>:null}
-          {user.isFounder?<Text style={{color:"#6D28D9",backgroundColor:"#F0E9FF",paddingHorizontal:8,paddingVertical:3,borderRadius:7,fontSize:10,fontWeight:"900"}}>♛ مؤسس أنتر</Text>:null}
+        <View style={{ marginTop: 9 }}>
+          <UserBadges person={user} />
         </View>
         <View style={{flexDirection:"row-reverse",gap:22,marginTop:12}}><Text style={{color:theme.colors.text,fontWeight:"900"}}>{user.followerCount||0} متابع</Text><Text style={{color:theme.colors.text,fontWeight:"900"}}>{user.followingCount||0} يتابع</Text></View>
         {!!user.bio ? <Text style={{ color: theme.colors.muted, textAlign: "center", lineHeight: 23, marginTop: 14 }}>{user.bio}</Text> : null}
@@ -175,7 +174,7 @@ export default function UserProfileScreen() {
         <Pressable onPress={postToWall} disabled={!wallDraft.trim()||wallPosting} style={{backgroundColor:theme.colors.primary,padding:11,borderRadius:10,alignItems:"center",marginTop:8,opacity:!wallDraft.trim()||wallPosting?0.5:1}}><Text style={{color:theme.colors.background,fontWeight:"900"}}>{wallPosting?"جارٍ النشر...":"نشر على الحائط"}</Text></Pressable>
       </View> : null}
       <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 7, marginBottom: 16 }}>
-        {(["posts","videos","followers","following"] as UserTab[]).map(tab => {
+        {(["posts","videos",...(user.hideFollowers && !user.isSelf ? [] : ["followers","following"])] as UserTab[]).map(tab => {
           const labels:Record<UserTab,string>={posts:"المنشورات",videos:"الفيديوهات",followers:"المتابعون",following:"يتابعهم"};
           return <Pressable key={tab} onPress={()=>void selectTab(tab)} style={{paddingHorizontal:13,paddingVertical:9,borderRadius:20,backgroundColor:activeTab===tab?theme.colors.primary:theme.colors.surface,borderWidth:1,borderColor:theme.colors.border}}>
             <Text style={{color:activeTab===tab?theme.colors.background:theme.colors.text,fontWeight:"900",fontSize:12}}>{labels[tab]}</Text>
