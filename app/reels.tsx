@@ -31,7 +31,7 @@ function ReelPlayer({url,isActive}:{url:string;isActive:boolean}){
   }
 
   return <Pressable onPress={toggle} style={{flex:1,width:"100%",backgroundColor:"#020617",justifyContent:"center"}}>
-    <VideoView player={player} style={{width:"100%",height:"100%"}} contentFit="contain" surfaceType="textureView" nativeControls={false}/>
+    <VideoView player={player} style={{width:"100%",height:"100%"}} contentFit="cover" surfaceType="textureView" nativeControls={false}/>
     {!isPlaying?<View pointerEvents="none" style={{position:"absolute",alignSelf:"center",backgroundColor:"#0008",padding:16,borderRadius:40}}><Text style={{color:"#fff",fontSize:28}}>▶</Text></View>:null}
   </Pressable>;
 }
