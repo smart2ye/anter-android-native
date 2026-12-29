@@ -57,6 +57,10 @@ export default function SettingsScreen(){
  const choice=(label:string,key:keyof Privacy,options:{label:string,value:string}[]) => <View style={{marginBottom:14}}><Text style={{color:colors.text,textAlign:"right",fontWeight:"800",marginBottom:8}}>{label}</Text><View style={{flexDirection:"row-reverse",flexWrap:"wrap",gap:7}}>{options.map(o=><Pressable key={o.value} onPress={()=>void update(key,o.value)} style={{paddingHorizontal:12,paddingVertical:9,borderRadius:10,backgroundColor:privacy[key]===o.value?colors.primarySoft:colors.background,borderWidth:1,borderColor:privacy[key]===o.value?colors.primary:colors.border}}><Text style={{color:privacy[key]===o.value?colors.primary:colors.muted,fontWeight:"700"}}>{o.label}</Text></Pressable>)}</View></View>;
  return <ScrollView style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={{padding:18,paddingTop:52,paddingBottom:40}}>
   <Text style={{color:colors.text,fontSize:27,fontWeight:"900",textAlign:"right",marginBottom:18}}>الإعدادات والخصوصية</Text>
+  <Pressable onPress={()=>router.push("/about")} style={{backgroundColor:colors.primarySoft,borderColor:colors.primary,borderWidth:1,borderRadius:14,padding:15,marginBottom:12,flexDirection:"row-reverse",justifyContent:"space-between",alignItems:"center"}}>
+   <View style={{flex:1}}><Text style={{color:colors.primary,textAlign:"right",fontWeight:"900",fontSize:16}}>عن أنتر</Text><Text style={{color:colors.muted,textAlign:"right",fontSize:12,marginTop:4}}>معلومات التطبيق والإصدار التجريبي</Text></View>
+   <Text style={{color:colors.primary,fontSize:20,fontWeight:"900"}}>‹</Text>
+  </Pressable>
   {loading?<ActivityIndicator color={colors.primary}/>:null}
   {!!error&&<Text style={{color:colors.danger,textAlign:"right",marginBottom:12}}>{error}</Text>}
   <Pressable onPress={() => router.push("/permissions")} style={{backgroundColor:colors.primarySoft,borderColor:colors.primary,borderWidth:1,borderRadius:14,padding:15,marginBottom:12,flexDirection:"row-reverse",justifyContent:"space-between",alignItems:"center"}}>
