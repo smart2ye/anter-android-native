@@ -7,7 +7,7 @@ import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
 import { PostCard } from "@/src/components/PostCard";
 
-type Profile = AnterUser & { isFollowing: boolean; isFollowedBy: boolean; isBlocked: boolean; isSelf: boolean; isPrivate?: boolean; followerCount?:number; followingCount?:number; isVerified?:boolean; isFounder?:boolean; isEarlyMember?:boolean };
+type Profile = AnterUser & { isFollowing: boolean; isFollowedBy: boolean; isBlocked: boolean; isSelf: boolean; isPrivate?: boolean; hideFollowers?: boolean; followerCount?:number; followingCount?:number; isVerified?:boolean; isFounder?:boolean; isEarlyMember?:boolean };
 type Person = { id: number; username: string; name: string; avatar?: string; isVerified?: boolean; isEarlyMember?: boolean; isFounder?: boolean };
 type Post = { id: number; publicId?: string; content: string; createdAt: string; author: Person; likeCount: number; commentCount: number; liked: boolean; imageUrl?: string };
 type Comment = { id: number; content: string; author: Person; createdAt: string };
@@ -175,7 +175,7 @@ export default function UserProfileScreen() {
         <Pressable onPress={postToWall} disabled={!wallDraft.trim()||wallPosting} style={{backgroundColor:theme.colors.primary,padding:11,borderRadius:10,alignItems:"center",marginTop:8,opacity:!wallDraft.trim()||wallPosting?0.5:1}}><Text style={{color:theme.colors.background,fontWeight:"900"}}>{wallPosting?"جارٍ النشر...":"نشر على الحائط"}</Text></Pressable>
       </View> : null}
       <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 7, marginBottom: 16 }}>
-        {(["posts","videos","followers","following"] as UserTab[]).map(tab => {
+        {(["posts","videos",...(user.hideFollowers && !user.isSelf ? [] : ["followers","following"])] as UserTab[]).map(tab => {
           const labels:Record<UserTab,string>={posts:"المنشورات",videos:"الفيديوهات",followers:"المتابعون",following:"يتابعهم"};
           return <Pressable key={tab} onPress={()=>void selectTab(tab)} style={{paddingHorizontal:13,paddingVertical:9,borderRadius:20,backgroundColor:activeTab===tab?theme.colors.primary:theme.colors.surface,borderWidth:1,borderColor:theme.colors.border}}>
             <Text style={{color:activeTab===tab?theme.colors.background:theme.colors.text,fontWeight:"900",fontSize:12}}>{labels[tab]}</Text>
