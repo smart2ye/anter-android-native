@@ -268,7 +268,7 @@ export default function HomeScreen() {
           onAuthorPress={() => router.push({ pathname: "/user/[username]", params: { username: post.author.username } })}
           onPostPress={() => void openPost(post)}
           onLike={() => void toggleLike(post)}
-          onComments={() => void openComments(post)}
+          onComments={() => router.push({ pathname: "/post/[id]", params: { id: String(post.id) } })}
           onShare={() => void sharePost(post)}
           onFollow={() => void toggleFollow(post.author.username)}
           following={!!following[post.author.username]}
