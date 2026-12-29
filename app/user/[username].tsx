@@ -6,6 +6,7 @@ import { apiRequest, AnterUser } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
 import { theme } from "@/src/theme";
 import { PostCard } from "@/src/components/PostCard";
+import { UserBadges } from "@/src/components/UserBadges";
 
 type Profile = AnterUser & { isFollowing: boolean; isFollowedBy: boolean; isBlocked: boolean; isSelf: boolean; isPrivate?: boolean; hideFollowers?: boolean; followerCount?:number; followingCount?:number; isVerified?:boolean; isFounder?:boolean; isEarlyMember?:boolean };
 type Person = { id: number; username: string; name: string; avatar?: string; isVerified?: boolean; isEarlyMember?: boolean; isFounder?: boolean };
@@ -154,10 +155,8 @@ export default function UserProfileScreen() {
         </View>
         <Text style={{ color: theme.colors.text, fontSize: 24, fontWeight: "900", marginTop: 14 }}>{user.name}</Text>
         <Text style={{ color: theme.colors.primary, marginTop: 4 }}>@{user.username}</Text>
-        <View style={{flexDirection:"row-reverse",gap:7,marginTop:8,flexWrap:"wrap",justifyContent:"center"}}>
-          {user.isVerified?<Text style={{color:"#168BFF",backgroundColor:"#E8F3FF",paddingHorizontal:8,paddingVertical:3,borderRadius:7,fontSize:10,fontWeight:"900"}}>✓ موثّق</Text>:null}
-          {user.isEarlyMember?<Text style={{color:"#8A5B00",backgroundColor:"#FFF2C8",paddingHorizontal:8,paddingVertical:3,borderRadius:7,fontSize:10,fontWeight:"900"}}>★ عضو مبكر</Text>:null}
-          {user.isFounder?<Text style={{color:"#6D28D9",backgroundColor:"#F0E9FF",paddingHorizontal:8,paddingVertical:3,borderRadius:7,fontSize:10,fontWeight:"900"}}>♛ مؤسس أنتر</Text>:null}
+        <View style={{ marginTop: 9 }}>
+          <UserBadges person={user} />
         </View>
         <View style={{flexDirection:"row-reverse",gap:22,marginTop:12}}><Text style={{color:theme.colors.text,fontWeight:"900"}}>{user.followerCount||0} متابع</Text><Text style={{color:theme.colors.text,fontWeight:"900"}}>{user.followingCount||0} يتابع</Text></View>
         {!!user.bio ? <Text style={{ color: theme.colors.muted, textAlign: "center", lineHeight: 23, marginTop: 14 }}>{user.bio}</Text> : null}
