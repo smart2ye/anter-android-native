@@ -83,11 +83,14 @@ export default function PostDetailScreen(){
     ]);
   }
   function openCommentActions(item:Comment){
-    Alert.alert("خيارات التعليق","يمكنك إدارة تعليقك.",[
-      {text:"إلغاء",style:"cancel"},
-      {text:"تعديل",onPress:()=>{setEditingCommentId(item.id);setCommentEditDraft(item.content);}},
-      {text:"حذف",style:"destructive",onPress:()=>deleteComment(item.id)}
-    ]);
+    const isCommentAuthor=item.author.username===currentUsername;
+    const isPostAuthor=detail?.post.author.username===currentUsername;
+    const actions=[
+      {text:"إلغاء",style:"cancel" as const},
+      ...(isCommentAuthor?[{text:"تعديل",onPress:()=>{setEditingCommentId(item.id);setCommentEditDraft(item.content);}}]:[]),
+      ...(isCommentAuthor||isPostAuthor?[{text:"حذف",style:"destructive" as const,onPress:()=>deleteComment(item.id)}]:[])
+    ];
+    Alert.alert("خيارات التعليق","اختر الإجراء المطلوب.",actions);
   }
 
   async function suggestComment(){
@@ -215,7 +218,7 @@ export default function PostDetailScreen(){
         <View style={{flexDirection:"row-reverse",gap:18,marginTop:9}}>
           <Pressable onPress={()=>void toggleCommentLike(item)}><Text style={{color:item.liked?"#e11d48":theme.colors.muted,fontWeight:"800"}}>{item.liked?"♥":"♡"} {item.likeCount||0}</Text></Pressable>
           <Pressable onPress={()=>{setReplyTo(item);setDraft("");}}><Text style={{color:theme.colors.primary,fontWeight:"800"}}>↩ رد</Text></Pressable>
-          {item.author.username===currentUsername?<Pressable onPress={()=>openCommentActions(item)}><Text style={{color:theme.colors.muted,fontWeight:"800"}}>⋮ خيارات</Text></Pressable>:null}
+          {item.author.username===currentUsername||detail.post.author.username===currentUsername?<Pressable onPress={()=>openCommentActions(item)}><Text style={{color:theme.colors.muted,fontWeight:"800"}}>⋮ خيارات</Text></Pressable>:null}
         </View>
         {!!item.replies?.length?<View style={{marginTop:9,marginRight:10,borderRightWidth:2,borderRightColor:theme.colors.border,paddingRight:10}}>
           {item.replies.map(reply=><View key={reply.id} style={{paddingVertical:8}}>
@@ -229,7 +232,7 @@ export default function PostDetailScreen(){
             </View>:<Text style={{color:theme.colors.text,textAlign:"right",lineHeight:22,marginTop:5}}>{reply.content}</Text>}
             <View style={{flexDirection:"row-reverse",gap:18,marginTop:6}}>
               <Pressable onPress={()=>void toggleCommentLike(reply)}><Text style={{color:reply.liked?"#e11d48":theme.colors.muted,fontWeight:"800"}}>{reply.liked?"♥":"♡"} {reply.likeCount||0}</Text></Pressable>
-              {reply.author.username===currentUsername?<Pressable onPress={()=>openCommentActions(reply)}><Text style={{color:theme.colors.muted,fontWeight:"800"}}>⋮ خيارات</Text></Pressable>:null}
+              {reply.author.username===currentUsername||detail.post.author.username===currentUsername?<Pressable onPress={()=>openCommentActions(reply)}><Text style={{color:theme.colors.muted,fontWeight:"800"}}>⋮ خيارات</Text></Pressable>:null}
               <Pressable onPress={()=>{setReplyTo(item);setDraft("");}}><Text style={{color:theme.colors.primary,fontWeight:"800"}}>↩ رد</Text></Pressable>
             </View>
           </View>)}
