@@ -159,7 +159,8 @@ export default function ExploreScreen(){
         onPostPress={()=>router.push({pathname:"/post/[id]",params:{id:String(post.id)}})}
         onLike={()=>void toggleLike(post)}
         onComments={()=>router.push({pathname:"/post/[id]",params:{id:String(post.id)}})}
-        onShare={()=>void sharePost(post)}/>)}
+        onShare={()=>void sharePost(post)}
+        onMorePress={()=>router.push({pathname:"/post/[id]",params:{id:String(post.id)}})}/>)}
     </View>:null}
 
     {!loading&&!searching&&!users.length&&!posts.length&&!reels.length?<View style={{padding:22,backgroundColor:theme.colors.surface,borderRadius:16,borderWidth:1,borderColor:theme.colors.border}}><Text style={{color:theme.colors.muted,textAlign:"center"}}>{isSearch?"لا توجد نتائج مطابقة.":"لا يوجد محتوى للاستكشاف الآن."}</Text></View>:null}
