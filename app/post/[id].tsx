@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import * as Clipboard from "expo-clipboard";
 import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView, Share, TextInput, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
@@ -94,6 +95,11 @@ export default function PostDetailScreen(){
       }}
     ]);
   }
+  async function copyPostText(){
+    if(!detail?.post.content?.trim())return;
+    try{await Clipboard.setStringAsync(detail.post.content);setMenuVisible(false);Alert.alert("تم النسخ","نُسخ نص المنشور إلى الحافظة.");}
+    catch(e){Alert.alert("نسخ المنشور",e instanceof Error?e.message:"تعذر نسخ نص المنشور.");}
+  }
   async function sharePost(){
     if(!detail?.post.publicId)return;
     const url="https://anter-1.onrender.com/p/"+encodeURIComponent(detail.post.publicId);
@@ -159,6 +165,7 @@ export default function PostDetailScreen(){
               <Pressable onPress={()=>{setMenuVisible(false);setEditing(v=>!v);}} style={{padding:13,borderRadius:10}}><Text style={{color:theme.colors.primary,textAlign:"right",fontWeight:"800"}}>{editing?"إلغاء التعديل":"✎  تعديل المنشور"}</Text></Pressable>
               <Pressable onPress={()=>{setMenuVisible(false);deletePost();}} style={{padding:13,borderRadius:10}}><Text style={{color:theme.colors.danger,textAlign:"right",fontWeight:"800"}}>حذف المنشور</Text></Pressable>
             </>:null}
+            {!!detail.post.content?.trim()?<Pressable onPress={()=>void copyPostText()} style={{padding:13,borderRadius:10}}><Text style={{color:theme.colors.text,textAlign:"right",fontWeight:"800"}}>نسخ نص المنشور</Text></Pressable>:null}
             <Pressable onPress={()=>{setMenuVisible(false);void repost();}} style={{padding:13,borderRadius:10}}><Text style={{color:theme.colors.text,textAlign:"right",fontWeight:"800"}}>إعادة النشر</Text></Pressable>
             <Pressable onPress={()=>{setMenuVisible(false);hide();}} style={{padding:13,borderRadius:10}}><Text style={{color:theme.colors.text,textAlign:"right",fontWeight:"800"}}>إخفاء المنشور</Text></Pressable>
             {detail.post.author.username!==currentUsername?<Pressable onPress={()=>{setMenuVisible(false);report();}} style={{padding:13,borderRadius:10}}><Text style={{color:theme.colors.danger,textAlign:"right",fontWeight:"800"}}>الإبلاغ عن المنشور</Text></Pressable>:null}
