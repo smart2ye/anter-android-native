@@ -114,7 +114,7 @@ export default function ProfileScreen() {
           onPostPress={() => router.push({ pathname: "/post/[id]", params: { id: String(post.id) } })}
           onLike={() => void toggleLike(post)}
           onComments={() => router.push({ pathname: "/post/[id]", params: { id: String(post.id) } })}
-          onMorePress={() => router.push({ pathname: "/post/[id]", params: { id: String(post.id) } })}
+          onMorePress={() => router.push({ pathname: "/post/[id]", params: { id: String(post.id), menu: "1" } })
         />)}
       </View>
 
