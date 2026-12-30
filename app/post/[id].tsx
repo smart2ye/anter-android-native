@@ -25,6 +25,8 @@ export default function PostDetailScreen(){
   const [menuVisible,setMenuVisible]=useState(false);
   const [aiBusy,setAiBusy]=useState<"comment"|"summary"|null>(null);
   const [summary,setSummary]=useState("");
+  const [editingCommentId,setEditingCommentId]=useState<number|null>(null);
+  const [commentEditDraft,setCommentEditDraft]=useState("");
 
   const load=useCallback(async()=>{
     if(!Number.isFinite(postId)||postId<=0){setError("رابط المنشور غير صالح.");setLoading(false);return;}
@@ -61,6 +63,33 @@ export default function PostDetailScreen(){
       setDetail(old=>old?({...old,comments:old.comments.map(root=>root.id===item.id?{...root,liked:r.liked,likeCount:r.likeCount}:({...root,replies:root.replies.map(reply=>reply.id===item.id?{...reply,liked:r.liked,likeCount:r.likeCount}:reply)}))}):old);
     }catch(e){Alert.alert("التفاعل",e instanceof Error?e.message:"تعذر تسجيل الإعجاب.");}
   }
+  async function saveCommentEdit(commentId:number){
+    const content=commentEditDraft.trim();
+    if(!content||busy)return;
+    setBusy(true);
+    try{
+      await apiRequest("/comments/"+commentId,{method:"PATCH",body:JSON.stringify({content})});
+      setEditingCommentId(null);setCommentEditDraft("");await load();
+    }catch(e){Alert.alert("تعديل التعليق",e instanceof Error?e.message:"تعذر حفظ التعديل.");}
+    finally{setBusy(false);}
+  }
+  function deleteComment(commentId:number){
+    Alert.alert("حذف التعليق","هل تريد حذف هذا التعليق؟",[
+      {text:"إلغاء",style:"cancel"},
+      {text:"حذف",style:"destructive",onPress:async()=>{
+        try{await apiRequest("/comments/"+commentId,{method:"DELETE"});await load();}
+        catch(e){Alert.alert("حذف التعليق",e instanceof Error?e.message:"تعذر حذف التعليق.");}
+      }}
+    ]);
+  }
+  function openCommentActions(item:Comment){
+    Alert.alert("خيارات التعليق","يمكنك إدارة تعليقك.",[
+      {text:"إلغاء",style:"cancel"},
+      {text:"تعديل",onPress:()=>{setEditingCommentId(item.id);setCommentEditDraft(item.content);}},
+      {text:"حذف",style:"destructive",onPress:()=>deleteComment(item.id)}
+    ]);
+  }
+
   async function suggestComment(){
     if(!detail||aiBusy)return;
     setAiBusy("comment");
@@ -176,17 +205,31 @@ export default function PostDetailScreen(){
       <Text style={{color:theme.colors.text,textAlign:"right",fontSize:19,fontWeight:"900",marginBottom:10}}>التعليقات ({detail.post.commentCount||detail.comments.length})</Text>
       {detail.comments.map(item=><View key={item.id} style={{backgroundColor:theme.colors.surface,borderColor:theme.colors.border,borderWidth:1,borderRadius:13,padding:12,marginBottom:9}}>
         <Pressable onPress={()=>router.push({pathname:"/user/[username]",params:{username:item.author.username}})}><View><Text style={{color:theme.colors.primary,textAlign:"right",fontWeight:"900"}}>{item.author.name}</Text><Text style={{color:theme.colors.muted,textAlign:"right",fontSize:11}}>{"@"}{item.author.username}</Text></View></Pressable>
-        <Text style={{color:theme.colors.text,textAlign:"right",lineHeight:23,marginTop:7}}>{item.content}</Text>
+        {editingCommentId===item.id?<View style={{marginTop:7}}>
+          <TextInput value={commentEditDraft} onChangeText={setCommentEditDraft} multiline maxLength={1000} textAlign="right" textAlignVertical="top" style={{color:theme.colors.text,minHeight:55,borderWidth:1,borderColor:theme.colors.border,borderRadius:9,padding:8}}/>
+          <View style={{flexDirection:"row-reverse",gap:8,marginTop:6}}>
+            <Pressable onPress={()=>void saveCommentEdit(item.id)} disabled={!commentEditDraft.trim()||busy} style={{backgroundColor:theme.colors.primary,padding:8,borderRadius:8,opacity:!commentEditDraft.trim()||busy?0.5:1}}><Text style={{color:theme.colors.background,fontWeight:"800"}}>حفظ</Text></Pressable>
+            <Pressable onPress={()=>setEditingCommentId(null)} style={{padding:8}}><Text style={{color:theme.colors.muted}}>إلغاء</Text></Pressable>
+          </View>
+        </View>:<Text style={{color:theme.colors.text,textAlign:"right",lineHeight:23,marginTop:7}}>{item.content}</Text>}
         <View style={{flexDirection:"row-reverse",gap:18,marginTop:9}}>
           <Pressable onPress={()=>void toggleCommentLike(item)}><Text style={{color:item.liked?"#e11d48":theme.colors.muted,fontWeight:"800"}}>{item.liked?"♥":"♡"} {item.likeCount||0}</Text></Pressable>
           <Pressable onPress={()=>{setReplyTo(item);setDraft("");}}><Text style={{color:theme.colors.primary,fontWeight:"800"}}>↩ رد</Text></Pressable>
+          {item.author.username===currentUsername?<Pressable onPress={()=>openCommentActions(item)}><Text style={{color:theme.colors.muted,fontWeight:"800"}}>⋮ خيارات</Text></Pressable>:null}
         </View>
         {!!item.replies?.length?<View style={{marginTop:9,marginRight:10,borderRightWidth:2,borderRightColor:theme.colors.border,paddingRight:10}}>
           {item.replies.map(reply=><View key={reply.id} style={{paddingVertical:8}}>
             <Pressable onPress={()=>router.push({pathname:"/user/[username]",params:{username:reply.author.username}})}><Text style={{color:theme.colors.primary,textAlign:"right",fontWeight:"800"}}>{reply.author.name} <Text style={{color:theme.colors.muted,fontSize:10}}>@{reply.author.username}</Text></Text></Pressable>
-            <Text style={{color:theme.colors.text,textAlign:"right",lineHeight:22,marginTop:5}}>{reply.content}</Text>
+            {editingCommentId===reply.id?<View style={{marginTop:5}}>
+              <TextInput value={commentEditDraft} onChangeText={setCommentEditDraft} multiline maxLength={1000} textAlign="right" textAlignVertical="top" style={{color:theme.colors.text,minHeight:50,borderWidth:1,borderColor:theme.colors.border,borderRadius:9,padding:8}}/>
+              <View style={{flexDirection:"row-reverse",gap:8,marginTop:6}}>
+                <Pressable onPress={()=>void saveCommentEdit(reply.id)} disabled={!commentEditDraft.trim()||busy} style={{backgroundColor:theme.colors.primary,padding:8,borderRadius:8,opacity:!commentEditDraft.trim()||busy?0.5:1}}><Text style={{color:theme.colors.background,fontWeight:"800"}}>حفظ</Text></Pressable>
+                <Pressable onPress={()=>setEditingCommentId(null)} style={{padding:8}}><Text style={{color:theme.colors.muted}}>إلغاء</Text></Pressable>
+              </View>
+            </View>:<Text style={{color:theme.colors.text,textAlign:"right",lineHeight:22,marginTop:5}}>{reply.content}</Text>}
             <View style={{flexDirection:"row-reverse",gap:18,marginTop:6}}>
               <Pressable onPress={()=>void toggleCommentLike(reply)}><Text style={{color:reply.liked?"#e11d48":theme.colors.muted,fontWeight:"800"}}>{reply.liked?"♥":"♡"} {reply.likeCount||0}</Text></Pressable>
+              {reply.author.username===currentUsername?<Pressable onPress={()=>openCommentActions(reply)}><Text style={{color:theme.colors.muted,fontWeight:"800"}}>⋮ خيارات</Text></Pressable>:null}
               <Pressable onPress={()=>{setReplyTo(item);setDraft("");}}><Text style={{color:theme.colors.primary,fontWeight:"800"}}>↩ رد</Text></Pressable>
             </View>
           </View>)}
