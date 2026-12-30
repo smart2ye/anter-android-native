@@ -34,7 +34,7 @@ export default function PostDetailScreen(){
     }
     catch(e){setError(e instanceof Error?e.message:"تعذر تحميل المنشور.");}
     finally{setLoading(false);}
-  },[postId]);
+  },[postId,params.menu]);
   useFocusEffect(useCallback(()=>{void load();},[load]));
 
   async function like(){
