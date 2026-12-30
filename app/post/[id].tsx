@@ -10,7 +10,7 @@ type Comment={id:number;content:string;createdAt:string;parentId?:number|null;li
 type Detail={post:PostCardData;comments:Comment[]};
 
 export default function PostDetailScreen(){
-  const params=useLocalSearchParams<{id:string}>();
+  const params=useLocalSearchParams<{id:string;menu?:string}>();
   const postId=Number(params.id);
   const [detail,setDetail]=useState<Detail|null>(null);
   const [draft,setDraft]=useState("");
@@ -30,7 +30,7 @@ export default function PostDetailScreen(){
     setLoading(true);setError("");
     try{
       const [r,comments,me]=await Promise.all([apiRequest<{post:PostCardData}>("/posts/"+postId),apiRequest<{comments:Comment[]}>("/posts/"+postId+"/comments"),apiRequest<{user:{username:string}}>("/me")]);
-      setDetail({post:r.post,comments:comments.comments||[]});setCurrentUsername(me.user.username);setEditDraft(r.post.content||"");
+      setDetail({post:r.post,comments:comments.comments||[]});setCurrentUsername(me.user.username);setEditDraft(r.post.content||"");\n      if(params.menu==="1"){setMenuVisible(true);router.setParams({menu:undefined});}
     }
     catch(e){setError(e instanceof Error?e.message:"تعذر تحميل المنشور.");}
     finally{setLoading(false);}
