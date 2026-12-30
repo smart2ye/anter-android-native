@@ -24,6 +24,7 @@
 - `POST /posts/:post_id/hide`, `DELETE /posts/:post_id/hide` — إخفاء/إظهار.
 - `POST /posts/:post_id/report` — الإبلاغ.
 - `POST /comments/:comment_id/like`, `PATCH/DELETE /comments/:comment_id` — تفاعلات التعليق وتعديله/حذفه.
+- تطبيق الهاتف يعرض تعديل/حذف التعليق لصاحبه، ويتيح لصاحب المنشور حذف التعليقات على منشوره، وفق صلاحيات الخادم.
 
 ## الاستكشاف والوسائط
 - `GET /explore`, `GET /search?q=...`, `GET /hashtags/:tag`
