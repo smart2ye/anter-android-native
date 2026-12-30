@@ -31,7 +31,8 @@ export default function PostDetailScreen(){
     setLoading(true);setError("");
     try{
       const [r,comments,me]=await Promise.all([apiRequest<{post:PostCardData}>("/posts/"+postId),apiRequest<{comments:Comment[]}>("/posts/"+postId+"/comments"),apiRequest<{user:{username:string}}>("/me")]);
-      setDetail({post:r.post,comments:comments.comments||[]});setCurrentUsername(me.user.username);setEditDraft(r.post.content||"");\n      if(params.menu==="1"){setMenuVisible(true);router.setParams({menu:undefined});}
+      setDetail({post:r.post,comments:comments.comments||[]});setCurrentUsername(me.user.username);setEditDraft(r.post.content||"");
+      if(params.menu==="1"){setMenuVisible(true);router.setParams({menu:undefined});}
     }
     catch(e){setError(e instanceof Error?e.message:"تعذر تحميل المنشور.");}
     finally{setLoading(false);}
