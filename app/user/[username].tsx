@@ -190,7 +190,8 @@ export default function UserProfileScreen() {
           onAuthorPress={()=>router.push({pathname:"/user/[username]",params:{username:post.author.username}})}
           onPostPress={()=>router.push({pathname:"/post/[id]",params:{id:String(post.id)}})}
           onLike={()=>void toggleLike(post)}
-          onComments={()=>void openComments(post)}>
+          onComments={()=>void openComments(post)}
+          onMorePress={()=>router.push({pathname:"/post/[id]",params:{id:String(post.id),menu:"1"}})}>
           {commenting===post.id?<View style={{marginTop:12}}>
             {comments.map(comment=><View key={comment.id} style={{paddingVertical:7,borderBottomWidth:1,borderBottomColor:theme.colors.border}}>
               <Text style={{color:theme.colors.primary,textAlign:"right",fontWeight:"800"}}>{comment.author.name}</Text>

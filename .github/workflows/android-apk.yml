@@ -82,10 +82,13 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Install Expo native permission modules
-        run: npm_config_legacy_peer_deps=true npx expo install expo-image-picker expo-camera expo-location expo-contacts expo-notifications expo-splash-screen
+        run: npm_config_legacy_peer_deps=true npx expo install expo-image-picker expo-camera expo-location expo-contacts expo-notifications expo-splash-screen expo-clipboard
 
       - name: Verify Expo dependencies
         run: npx expo install --check
+
+      - name: TypeScript validation
+        run: npm run typecheck
 
       - name: Generate native Android project
         run: CI=1 npx expo prebuild --platform android --no-install
