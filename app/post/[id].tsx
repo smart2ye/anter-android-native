@@ -41,7 +41,7 @@ export default function PostDetailScreen(){
     if(!detail)return;
     try{
       const r=await apiRequest<{liked:boolean;likeCount:number}>("/posts/"+postId+"/like",{method:"POST",body:JSON.stringify({reaction:"like"})});
-      setDetail({...detail,post:{...detail.post,liked:r.liked,likeCount:r.count}});
+      setDetail({...detail,post:{...detail.post,liked:r.liked,likeCount:r.likeCount}});
     }catch(e){Alert.alert("التفاعل",e instanceof Error?e.message:"تعذر تسجيل الإعجاب.");}
   }
   async function comment(){
@@ -55,7 +55,7 @@ export default function PostDetailScreen(){
   }
   async function toggleCommentLike(item:Comment){
     try{
-      const r=await apiRequest<{liked:boolean;count:number}>("/comments/"+item.id+"/like",{method:"POST"});
+      const r=await apiRequest<{liked:boolean;likeCount:number}>("/comments/"+item.id+"/like",{method:"POST"});
       setDetail(old=>old?({...old,comments:old.comments.map(root=>root.id===item.id?{...root,liked:r.liked,likeCount:r.likeCount}:({...root,replies:root.replies.map(reply=>reply.id===item.id?{...reply,liked:r.liked,likeCount:r.likeCount}:reply)}))}):old);
     }catch(e){Alert.alert("التفاعل",e instanceof Error?e.message:"تعذر تسجيل الإعجاب.");}
   }
