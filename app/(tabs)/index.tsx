@@ -46,20 +46,31 @@ export default function HomeScreen() {
   const [publishing, setPublishing] = useState(false);
   const [aiBusy, setAiBusy] = useState<"post" | "comment" | null>(null);
   const [error, setError] = useState("");
+  const [storyError, setStoryError] = useState("");
 
   const load = useCallback(async () => {
+    setLoading(true);
     setError("");
-    try {
-      const [feed, storyFeed] = await Promise.all([
-        apiRequest<{ posts: Post[] }>("/feed"),
-        apiRequest<{ users: StoryUser[] }>("/stories"),
-      ]);
+    setStoryError("");
+    const [feedResult, storiesResult] = await Promise.allSettled([
+      apiRequest<{ posts: Post[] }>("/feed"),
+      apiRequest<{ users: StoryUser[] }>("/stories"),
+    ]);
+
+    if (feedResult.status === "fulfilled") {
+      const feed = feedResult.value;
       setPosts(feed.posts || []);
       setFollowing(Object.fromEntries((feed.posts || []).map(post => [post.author.username, !!post.author.isFollowing])));
-      setStories(storyFeed.users || []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "تعذر تحميل الخلاصة.");
-    } finally { setLoading(false); }
+    } else {
+      setError(feedResult.reason instanceof Error ? feedResult.reason.message : "تعذر تحميل المنشورات.");
+    }
+
+    if (storiesResult.status === "fulfilled") {
+      setStories(storiesResult.value.users || []);
+    } else {
+      setStoryError(storiesResult.reason instanceof Error ? storiesResult.reason.message : "تعذر تحميل القصص.");
+    }
+    setLoading(false);
   }, []);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
@@ -250,6 +261,7 @@ export default function HomeScreen() {
             </Pressable>
           </View>
         </View>
+        {!!storyError && <Text style={{ color: theme.colors.danger, textAlign: "right", marginBottom: 8 }}>{storyError}</Text>}
         {stories.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, flexDirection: "row-reverse" }}>
           {stories.map(item => <Pressable key={item.user.id} onPress={() => openStory(item)} style={{ width: 82, alignItems: "center" }}>
             <View style={{ padding: 3, borderRadius: 40, borderWidth: 2, borderColor: item.stories.some(s => !s.viewed) ? theme.colors.primary : theme.colors.border }}><Avatar person={item.user} size={58} /></View>
