@@ -81,7 +81,17 @@
           "contactsPermission": "يتيح أنتر الوصول إلى جهات الاتصال بعد موافقتك لمساعدتك في العثور على أصدقائك."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "يحتاج أنتر إلى الميكروفون لتسجيل الرسائل الصوتية بعد موافقتك.",
+          "recordAudioAndroid": true,
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "@config-plugins/react-native-webrtc"
     ],
     "experiments": {
       "typedRoutes": true
