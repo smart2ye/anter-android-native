@@ -78,7 +78,10 @@ export default function ChatScreen() {
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85 });
-    if (!result.canceled && result.assets?.[0]) setSelectedImage(result.assets[0]);
+    if (!result.canceled && result.assets?.[0]) {
+      setSelectedImage(result.assets[0]);
+      setSelectedFile(null);
+    }
   }
 
   async function openAttachment(item: Message) {
@@ -103,7 +106,6 @@ export default function ChatScreen() {
       if (!result.canceled && result.assets?.[0]) {
         setSelectedFile(result.assets[0]);
         setSelectedImage(null);
-      setSelectedFile(null);
       }
     } catch (e) { Alert.alert("المرفقات", e instanceof Error ? e.message : "تعذر اختيار الملف."); }
   }
@@ -128,6 +130,7 @@ export default function ChatScreen() {
         form.append("content", content);
         if (selectedImage) await appendPickedImage(form, "attachment", selectedImage);
         if (selectedFile) await appendPickedFile(form, selectedFile);
+        if (replyTo) form.append("parentId", String(replyTo.id));
         result = await apiRequest<{ message: Message }>("/conversations/" + encodeURIComponent(username) + "/messages", { method: "POST", body: form });
       } else {
         result = await apiRequest<{ message: Message }>(`/conversations/${encodeURIComponent(username)}/messages`, {
@@ -138,6 +141,7 @@ export default function ChatScreen() {
       setDraft("");
       setReplyTo(null);
       setSelectedImage(null);
+      setSelectedFile(null);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر إرسال الرسالة.");
