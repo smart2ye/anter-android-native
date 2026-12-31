@@ -10,12 +10,14 @@ import { apiRequest, AnterUser } from "@/src/lib/api";
 import { API_ORIGIN } from "@/src/lib/config";
 import { session } from "@/src/lib/session";
 import { theme } from "@/src/theme";
+import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 
 type Message = {
   id: number; senderId: number; receiverId?: number; content: string; createdAt: string;
   isRead: boolean; parentId?: number | null;
   parent?: { id: number; senderId: number; content: string; isDeletedEveryone: boolean } | null;
   attachment?: { name: string; mimeType: string; kind: string; downloadPath: string } | null;
+  audio?: { mimeType: string; downloadPath: string } | null;
 };
 
 async function appendPickedImage(form: FormData, field: string, asset: ImagePicker.ImagePickerAsset) {
@@ -44,6 +46,12 @@ export default function ChatScreen() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [attachmentHeaders, setAttachmentHeaders] = useState<Record<string, string>>({});
+  const [recordedAudioUri, setRecordedAudioUri] = useState<string | null>(null);
+  const [activeAudioId, setActiveAudioId] = useState<number | null>(null);
+  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(audioRecorder);
+  const audioPlayer = useAudioPlayer(null);
+  const audioPlayerStatus = useAudioPlayerStatus(audioPlayer);
 
   const load = useCallback(async () => {
     if (!username) return;
@@ -78,7 +86,7 @@ export default function ChatScreen() {
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85 });
-    if (!result.canceled && result.assets?.[0]) setSelectedImage(result.assets[0]);
+    if (!result.canceled && result.assets?.[0]) { setSelectedImage(result.assets[0]); setSelectedFile(null); setRecordedAudioUri(null); }
   }
 
   async function openAttachment(item: Message) {
@@ -103,7 +111,7 @@ export default function ChatScreen() {
       if (!result.canceled && result.assets?.[0]) {
         setSelectedFile(result.assets[0]);
         setSelectedImage(null);
-      setSelectedFile(null);
+        setRecordedAudioUri(null);
       }
     } catch (e) { Alert.alert("المرفقات", e instanceof Error ? e.message : "تعذر اختيار الملف."); }
   }
@@ -116,18 +124,69 @@ export default function ChatScreen() {
     form.append("attachment", blob, asset.name || "anter-document.pdf");
   }
 
+  async function toggleRecording() {
+    try {
+      if (recorderState.isRecording) {
+        await audioRecorder.stop();
+        if (audioRecorder.uri) setRecordedAudioUri(audioRecorder.uri);
+        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+        return;
+      }
+      if (selectedImage || selectedFile || sending) return;
+      const permission = await AudioModule.requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert("صلاحية الميكروفون", "اسمح لأنتر باستخدام الميكروفون لتسجيل الرسائل الصوتية.");
+        return;
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await audioRecorder.prepareToRecordAsync();
+      audioRecorder.record();
+    } catch (e) {
+      Alert.alert("التسجيل الصوتي", e instanceof Error ? e.message : "تعذر بدء التسجيل.");
+    }
+  }
+
+  async function playAudio(item: Message) {
+    if (!item.audio) return;
+    try {
+      if (activeAudioId === item.id && audioPlayerStatus.playing) {
+        audioPlayer.pause();
+        return;
+      }
+      const target = (FileSystem.cacheDirectory || FileSystem.documentDirectory || "") + `anter-audio-${item.id}.m4a`;
+      const downloaded = await FileSystem.downloadAsync(attachmentUrl(item.audio.downloadPath), target, { headers: attachmentHeaders });
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      audioPlayer.replace({ uri: downloaded.uri });
+      setActiveAudioId(item.id);
+      audioPlayer.play();
+    } catch (e) {
+      Alert.alert("الرسالة الصوتية", e instanceof Error ? e.message : "تعذر تشغيل الرسالة الصوتية.");
+    }
+  }
+
+  async function appendRecordedAudio(form: FormData, uri: string) {
+    const response = await fetch(uri);
+    if (!response.ok) throw new Error("تعذر قراءة التسجيل الصوتي.");
+    const blob = await response.blob();
+    if (!blob.size) throw new Error("التسجيل الصوتي فارغ.");
+    if (blob.size > 10 * 1024 * 1024) throw new Error("حجم الرسالة الصوتية يتجاوز 10 ميجابايت.");
+    form.append("audio", blob, "anter-voice.m4a");
+  }
+
   async function send() {
     const content = draft.trim();
-    if ((!content && !selectedImage && !selectedFile) || sending) return;
+    if ((!content && !selectedImage && !selectedFile && !recordedAudioUri) || sending || recorderState.isRecording) return;
     setSending(true);
     setError("");
     try {
       let result: { message: Message };
-      if (selectedImage || selectedFile) {
+      if (selectedImage || selectedFile || recordedAudioUri) {
         const form = new FormData();
         form.append("content", content);
+        if (replyTo) form.append("parentId", String(replyTo.id));
         if (selectedImage) await appendPickedImage(form, "attachment", selectedImage);
         if (selectedFile) await appendPickedFile(form, selectedFile);
+        if (recordedAudioUri) await appendRecordedAudio(form, recordedAudioUri);
         result = await apiRequest<{ message: Message }>("/conversations/" + encodeURIComponent(username) + "/messages", { method: "POST", body: form });
       } else {
         result = await apiRequest<{ message: Message }>(`/conversations/${encodeURIComponent(username)}/messages`, {
@@ -138,6 +197,8 @@ export default function ChatScreen() {
       setDraft("");
       setReplyTo(null);
       setSelectedImage(null);
+      setSelectedFile(null);
+      setRecordedAudioUri(null);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر إرسال الرسالة.");
@@ -185,6 +246,7 @@ export default function ChatScreen() {
               <Text numberOfLines={2} style={{ color: theme.colors.muted, textAlign: "right", fontSize: 12 }}>{item.parent.isDeletedEveryone ? "تم حذف الرسالة" : item.parent.content}</Text>
             </View> : null}
             {!!item.content && <Text style={{ color: theme.colors.text, textAlign: "right", lineHeight: 22 }}>{item.content}</Text>}
+            {item.audio ? <Pressable onPress={() => void playAudio(item)} style={{ marginTop: 7, padding: 9, borderRadius: 10, backgroundColor: theme.colors.surface, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 }}><Text style={{ color: theme.colors.primary, fontWeight: "800" }}>{activeAudioId === item.id && audioPlayerStatus.playing ? "إيقاف" : "تشغيل الرسالة الصوتية"}</Text><Text style={{ color: theme.colors.primary, fontSize: 18 }}>▶</Text></Pressable> : null}
             {item.attachment && imageAttachment ? <Image source={{ uri: attachmentUrl(item.attachment.downloadPath), headers: attachmentHeaders }} resizeMode="cover" style={{ width: 210, height: 170, borderRadius: 10, marginTop: 7, backgroundColor: theme.colors.surface }} /> : null}
             {item.attachment && !imageAttachment ? <Pressable onPress={() => void openAttachment(item)}><Text style={{ color: theme.colors.primary, textAlign: "right", marginTop: 6 }}>📎 {item.attachment.name} · فتح</Text></Pressable> : null}
             <Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 9, marginTop: 5 }}>{new Date(item.createdAt).toLocaleTimeString()} {mine && item.isRead ? " · تمت القراءة" : ""}</Text>
@@ -199,14 +261,16 @@ export default function ChatScreen() {
         <Pressable onPress={() => setSelectedImage(null)}><Text style={{ color: theme.colors.danger }}>إزالة الصورة ×</Text></Pressable>
         <Image source={{ uri: selectedImage.uri }} style={{ width: 58, height: 58, borderRadius: 8 }} />
       </View> : null}
+      {recordedAudioUri ? <View style={{ marginHorizontal: 12, padding: 8, flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: theme.colors.surfaceRaised, borderRadius: 10 }}><Pressable onPress={() => setRecordedAudioUri(null)}><Text style={{ color: theme.colors.danger }}>إلغاء ×</Text></Pressable><Text style={{ color: theme.colors.text, textAlign: "right" }}>🎙️ تسجيل صوتي جاهز للإرسال</Text></View> : null}
       {selectedFile ? <View style={{ marginHorizontal: 12, padding: 8, flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: theme.colors.surfaceRaised, borderRadius: 10 }}>
         <Pressable onPress={() => setSelectedFile(null)}><Text style={{ color: theme.colors.danger }}>إزالة الملف ×</Text></Pressable>
         <Text numberOfLines={1} style={{ color: theme.colors.text, flex: 1, textAlign: "right" }}>📎 {selectedFile.name}</Text>
       </View> : null}
       <View style={{ padding: 10, flexDirection: "row", gap: 7, alignItems: "flex-end", borderTopWidth: 1, borderTopColor: theme.colors.border }}>
+        <Pressable onPress={toggleRecording} disabled={sending || !!selectedImage || !!selectedFile} style={{ padding: 10, borderRadius: 12, backgroundColor: recorderState.isRecording ? theme.colors.danger : theme.colors.surfaceRaised, opacity: sending || !!selectedImage || !!selectedFile ? 0.5 : 1 }}><Text style={{ color: recorderState.isRecording ? "#FFFFFF" : theme.colors.primary, fontWeight: "900" }}>{recorderState.isRecording ? "إيقاف" : "صوت"}</Text></Pressable>
         <Pressable onPress={chooseImage} style={{ padding: 10, borderRadius: 12, backgroundColor: theme.colors.surfaceRaised }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>صورة</Text></Pressable>
         <Pressable onPress={chooseDocument} style={{ padding: 10, borderRadius: 12, backgroundColor: theme.colors.surfaceRaised }}><Text style={{ color: theme.colors.primary, fontWeight: "900" }}>ملف</Text></Pressable>
-        <Pressable disabled={sending || (!draft.trim() && !selectedImage && !selectedFile)} onPress={send} style={{ backgroundColor: theme.colors.primary, borderRadius: 13, justifyContent: "center", paddingHorizontal: 15, paddingVertical: 13, opacity: sending || (!draft.trim() && !selectedImage && !selectedFile) ? 0.5 : 1 }}>
+        <Pressable disabled={sending || recorderState.isRecording || (!draft.trim() && !selectedImage && !selectedFile && !recordedAudioUri)} onPress={send} style={{ backgroundColor: theme.colors.primary, borderRadius: 13, justifyContent: "center", paddingHorizontal: 15, paddingVertical: 13, opacity: sending || recorderState.isRecording || (!draft.trim() && !selectedImage && !selectedFile && !recordedAudioUri) ? 0.5 : 1 }}>
           <Text style={{ color: theme.colors.background, fontWeight: "900" }}>{sending ? "..." : "إرسال"}</Text>
         </Pressable>
         <TextInput value={draft} onChangeText={setDraft} placeholder="اكتب رسالة..." placeholderTextColor={theme.colors.muted} multiline textAlign="right" style={{ flex: 1, maxHeight: 110, color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 14, paddingHorizontal: 13, paddingVertical: 10 }} />
