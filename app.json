@@ -87,7 +87,8 @@
         {
           "microphonePermission": "يحتاج أنتر إلى الميكروفون لتسجيل الرسائل الصوتية بعد موافقتك.",
           "recordAudioAndroid": true,
-          "enableBackgroundRecording": false
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
         }
       ]
     ],
