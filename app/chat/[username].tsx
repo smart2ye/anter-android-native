@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, Pressable, TextInput, View } from "react-native";
 import { AppText as Text } from "@/src/components/AppText";
 import * as ImagePicker from "expo-image-picker";
@@ -11,9 +11,10 @@ import { API_ORIGIN } from "@/src/lib/config";
 import { session } from "@/src/lib/session";
 import { theme } from "@/src/theme";
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from "expo-audio";
+import { mediaDevices, RTCPeerConnection, RTCIceCandidate, RTCSessionDescription, RTCView, MediaStream } from "react-native-webrtc";
 
 type CallSignal = { id: number; callId: string; type: "invite" | "answer" | "candidate" | "decline" | "hangup"; payload: Record<string, unknown>; senderId: number; receiverId: number; createdAt: string };
-type ActiveCall = { callId: string; type: "voice" | "video"; direction: "incoming" | "outgoing"; status: "ringing" | "connecting" | "ended"; };
+type ActiveCall = { callId: string; type: "voice" | "video"; direction: "incoming" | "outgoing"; status: "ringing" | "connecting" | "connected"; offer?: RTCSessionDescriptionInit; };
 
 type Message = {
   id: number; senderId: number; receiverId?: number; content: string; createdAt: string;
@@ -53,6 +54,14 @@ export default function ChatScreen() {
   const [activeAudioId, setActiveAudioId] = useState<number | null>(null);
   const [activeCall, setActiveCall] = useState<ActiveCall | null>(null);
   const [callBusy, setCallBusy] = useState(false);
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [callMuted, setCallMuted] = useState(false);
+  const [cameraEnabled, setCameraEnabled] = useState(true);
+  const peerRef = useRef<RTCPeerConnection | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const pendingCandidatesRef = useRef<RTCIceCandidate[]>([]);
+  const pollingRef = useRef(false);
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(audioRecorder);
   const audioPlayer = useAudioPlayer(null);
@@ -91,55 +100,158 @@ export default function ChatScreen() {
     });
   }, [username]);
 
+  const disposeCallMedia = useCallback(() => {
+    try { peerRef.current?.close(); } catch {}
+    peerRef.current = null;
+    localStreamRef.current?.getTracks().forEach(track => track.stop());
+    localStreamRef.current = null;
+    pendingCandidatesRef.current = [];
+    setLocalStream(null);
+    setRemoteStream(null);
+    setCallMuted(false);
+    setCameraEnabled(true);
+  }, []);
+
+  const createCallPeer = useCallback((callId: string, stream: MediaStream) => {
+    const peer = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+    });
+    stream.getTracks().forEach(track => peer.addTrack(track, stream));
+    peer.onicecandidate = event => {
+      if (event.candidate) {
+        void sendCallSignal("candidate", callId, { candidate: event.candidate.toJSON() }).catch(() => {
+          Alert.alert("الاتصال", "تعذر إرسال بيانات الشبكة. تحقق من اتصال الإنترنت.");
+        });
+      }
+    };
+    peer.ontrack = event => {
+      if (event.streams?.[0]) setRemoteStream(event.streams[0]);
+    };
+    peer.onconnectionstatechange = () => {
+      if (peer.connectionState === "connected") {
+        setActiveCall(current => current?.callId === callId ? { ...current, status: "connected" } : current);
+      } else if (peer.connectionState === "failed") {
+        Alert.alert("تعذر الاتصال", "لم يتمكن الجهازان من إنشاء اتصال مباشر. قد يحتاج الاتصال إلى خادم TURN.");
+      };
+    };
+    peerRef.current = peer;
+    return peer;
+  }, [sendCallSignal]);
+
+  const applyPendingCandidates = useCallback(async (peer: RTCPeerConnection) => {
+    const pending = pendingCandidatesRef.current.splice(0);
+    for (const candidate of pending) {
+      try { await peer.addIceCandidate(candidate); } catch {}
+    }
+  }, []);
+
+  const handleCallSignal = useCallback(async (signal: CallSignal) => {
+    if (signal.type === "invite") {
+      const callType = signal.payload?.callType === "video" ? "video" : "voice";
+      const offer = signal.payload?.offer as RTCSessionDescriptionInit | undefined;
+      setActiveCall(current => current ?? { callId: signal.callId, type: callType, direction: "incoming", status: "ringing", offer });
+      return;
+    }
+    if (signal.type === "candidate") {
+      const candidateData = signal.payload?.candidate as RTCIceCandidateInit | undefined;
+      if (!candidateData) return;
+      const candidate = new RTCIceCandidate(candidateData);
+      if (peerRef.current?.remoteDescription) {
+        try { await peerRef.current.addIceCandidate(candidate); } catch {}
+      } else {
+        pendingCandidatesRef.current.push(candidate);
+      }
+      return;
+    }
+    if (signal.type === "answer") {
+      const answer = signal.payload?.answer as RTCSessionDescriptionInit | undefined;
+      if (answer && peerRef.current) {
+        try {
+          await peerRef.current.setRemoteDescription(new RTCSessionDescription(answer));
+          await applyPendingCandidates(peerRef.current);
+          setActiveCall(current => current?.callId === signal.callId ? { ...current, status: "connecting" } : current);
+        } catch {
+          Alert.alert("المكالمة", "تعذر إكمال التفاوض على الاتصال.");
+        }
+      }
+      return;
+    }
+    if (signal.type === "decline" || signal.type === "hangup") {
+      disposeCallMedia();
+      setActiveCall(current => current?.callId === signal.callId ? null : current);
+      Alert.alert("المكالمة", signal.type === "decline" ? "تم رفض المكالمة." : "انتهت المكالمة.");
+    }
+  }, [applyPendingCandidates, disposeCallMedia]);
+
   useEffect(() => {
     if (!username) return;
     let stopped = false;
     const poll = async () => {
+      if (pollingRef.current) return;
+      pollingRef.current = true;
       try {
         const response = await apiRequest<{ signals: CallSignal[] }>(`/calls/${encodeURIComponent(username)}/signals`);
-        if (stopped) return;
-        for (const signal of response.signals ?? []) {
-          if (signal.type === "invite") {
-            const callType = signal.payload?.callType === "video" ? "video" : "voice";
-            setActiveCall(current => current ?? { callId: signal.callId, type: callType, direction: "incoming", status: "ringing" });
-          } else if (signal.type === "answer") {
-            setActiveCall(current => current?.callId === signal.callId ? { ...current, status: "connecting" } : current);
-          } else if (signal.type === "decline" || signal.type === "hangup") {
-            setActiveCall(current => current?.callId === signal.callId ? null : current);
-            if (signal.type === "decline") Alert.alert("المكالمة", "تم رفض المكالمة.");
-          }
+        if (!stopped) {
+          for (const signal of response.signals ?? []) await handleCallSignal(signal);
         }
       } catch {
         // Polling is best-effort; chat remains usable when calls are unavailable.
+      } finally {
+        pollingRef.current = false;
       }
     };
     void poll();
-    const timer = setInterval(() => { void poll(); }, 2000);
+    const timer = setInterval(() => { void poll(); }, 1500);
     return () => { stopped = true; clearInterval(timer); };
-  }, [username]);
+  }, [handleCallSignal, username]);
+
+  useEffect(() => () => { disposeCallMedia(); }, [disposeCallMedia]);
 
   async function startCall(type: "voice" | "video") {
     if (activeCall || callBusy) return;
     setCallBusy(true);
     try {
       const callId = `anter-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      await sendCallSignal("invite", callId, { callType: type });
+      const stream = await mediaDevices.getUserMedia({
+        audio: true,
+        video: type === "video" ? { facingMode: "user", frameRate: 24, width: 640, height: 480 } : false,
+      });
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+      const peer = createCallPeer(callId, stream);
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      await sendCallSignal("invite", callId, { callType: type, offer: peer.localDescription?.toJSON?.() ?? offer });
       setActiveCall({ callId, type, direction: "outgoing", status: "ringing" });
     } catch (e) {
-      Alert.alert("تعذر بدء المكالمة", e instanceof Error ? e.message : "تعذر إرسال طلب المكالمة.");
+      disposeCallMedia();
+      Alert.alert("تعذر بدء المكالمة", e instanceof Error ? e.message : "تعذر تشغيل الميكروفون أو الكاميرا.");
     } finally {
       setCallBusy(false);
     }
   }
 
   async function answerCall() {
-    if (!activeCall || activeCall.direction !== "incoming") return;
+    if (!activeCall || activeCall.direction !== "incoming" || !activeCall.offer) return;
+    const call = activeCall;
     setCallBusy(true);
     try {
-      await sendCallSignal("answer", activeCall.callId);
-      setActiveCall({ ...activeCall, status: "connecting" });
+      const stream = await mediaDevices.getUserMedia({
+        audio: true,
+        video: call.type === "video" ? { facingMode: "user", frameRate: 24, width: 640, height: 480 } : false,
+      });
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+      const peer = createCallPeer(call.callId, stream);
+      await peer.setRemoteDescription(new RTCSessionDescription(call.offer));
+      await applyPendingCandidates(peer);
+      const answer = await peer.createAnswer();
+      await peer.setLocalDescription(answer);
+      await sendCallSignal("answer", call.callId, { answer: peer.localDescription?.toJSON?.() ?? answer });
+      setActiveCall({ ...call, status: "connecting" });
     } catch (e) {
-      Alert.alert("المكالمة", e instanceof Error ? e.message : "تعذر قبول المكالمة.");
+      disposeCallMedia();
+      Alert.alert("تعذر قبول المكالمة", e instanceof Error ? e.message : "تعذر تشغيل الميكروفون أو الكاميرا.");
     } finally {
       setCallBusy(false);
     }
@@ -151,12 +263,25 @@ export default function ChatScreen() {
     setCallBusy(true);
     try {
       await sendCallSignal(decline ? "decline" : "hangup", call.callId);
+      disposeCallMedia();
       setActiveCall(null);
     } catch (e) {
       Alert.alert("المكالمة", e instanceof Error ? e.message : "تعذر إنهاء المكالمة.");
     } finally {
       setCallBusy(false);
     }
+  }
+
+  function toggleCallMute() {
+    const next = !callMuted;
+    localStreamRef.current?.getAudioTracks().forEach(track => { track.enabled = !next; });
+    setCallMuted(next);
+  }
+
+  function toggleCallCamera() {
+    const next = !cameraEnabled;
+    localStreamRef.current?.getVideoTracks().forEach(track => { track.enabled = next; });
+    setCameraEnabled(next);
   }
 
   async function chooseImage() {
@@ -328,10 +453,14 @@ export default function ChatScreen() {
           {activeCall.direction === "incoming" ? "مكالمة واردة" : "اتصال جارٍ"} · {activeCall.type === "video" ? "مرئية" : "صوتية"}
         </Text>
         <Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 12, marginTop: 4 }}>
-          {activeCall.status === "ringing" ? (activeCall.direction === "incoming" ? "يرغب هذا المستخدم في الاتصال بك." : "بانتظار رد الطرف الآخر...") : "تم تبادل إشارة القبول. طبقة الصوت والصورة المباشرة لم تُفعّل بعد."}
+          {activeCall.status === "ringing" ? (activeCall.direction === "incoming" ? "يرغب هذا المستخدم في الاتصال بك." : "بانتظار رد الطرف الآخر...") : activeCall.status === "connected" ? "المكالمة متصلة الآن." : "جارٍ إنشاء الاتصال..."}
         </Text>
+        {remoteStream && activeCall.type === "video" ? <RTCView streamURL={remoteStream.toURL()} objectFit="cover" style={{ width: "100%", height: 190, borderRadius: 12, marginTop: 10 }} /> : null}
+        {localStream && activeCall.type === "video" ? <RTCView streamURL={localStream.toURL()} mirror objectFit="cover" style={{ width: 92, height: 118, borderRadius: 10, marginTop: 8, alignSelf: "flex-end" }} /> : null}
         <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
           {activeCall.direction === "incoming" && activeCall.status === "ringing" ? <Pressable disabled={callBusy} onPress={() => void answerCall()} style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 9, backgroundColor: theme.colors.success }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>قبول</Text></Pressable> : null}
+          {localStream ? <Pressable onPress={toggleCallMute} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 9, backgroundColor: theme.colors.surface }}><Text style={{ color: theme.colors.primary }}>{callMuted ? "إلغاء الكتم" : "كتم الميكروفون"}</Text></Pressable> : null}
+          {localStream && activeCall.type === "video" ? <Pressable onPress={toggleCallCamera} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 9, backgroundColor: theme.colors.surface }}><Text style={{ color: theme.colors.primary }}>{cameraEnabled ? "إيقاف الكاميرا" : "تشغيل الكاميرا"}</Text></Pressable> : null}
           <Pressable disabled={callBusy} onPress={() => void endCall(activeCall.direction === "incoming" && activeCall.status === "ringing")} style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 9, backgroundColor: theme.colors.danger }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>{activeCall.direction === "incoming" && activeCall.status === "ringing" ? "رفض" : "إنهاء"}</Text></Pressable>
         </View>
       </View> : null}
