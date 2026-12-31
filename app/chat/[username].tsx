@@ -12,6 +12,9 @@ import { session } from "@/src/lib/session";
 import { theme } from "@/src/theme";
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 
+type CallSignal = { id: number; callId: string; type: "invite" | "answer" | "candidate" | "decline" | "hangup"; payload: Record<string, unknown>; senderId: number; receiverId: number; createdAt: string };
+type ActiveCall = { callId: string; type: "voice" | "video"; direction: "incoming" | "outgoing"; status: "ringing" | "connecting" | "ended"; };
+
 type Message = {
   id: number; senderId: number; receiverId?: number; content: string; createdAt: string;
   isRead: boolean; parentId?: number | null;
@@ -48,6 +51,8 @@ export default function ChatScreen() {
   const [attachmentHeaders, setAttachmentHeaders] = useState<Record<string, string>>({});
   const [recordedAudioUri, setRecordedAudioUri] = useState<string | null>(null);
   const [activeAudioId, setActiveAudioId] = useState<number | null>(null);
+  const [activeCall, setActiveCall] = useState<ActiveCall | null>(null);
+  const [callBusy, setCallBusy] = useState(false);
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(audioRecorder);
   const audioPlayer = useAudioPlayer(null);
@@ -78,6 +83,81 @@ export default function ChatScreen() {
     const refresh = setInterval(() => { void load(); }, 5000);
     return () => clearInterval(refresh);
   }, [load]);
+
+  const sendCallSignal = useCallback(async (type: CallSignal["type"], callId: string, payload: Record<string, unknown> = {}) => {
+    await apiRequest(`/calls/${encodeURIComponent(username)}/signal`, {
+      method: "POST",
+      body: JSON.stringify({ callId, type, payload }),
+    });
+  }, [username]);
+
+  useEffect(() => {
+    if (!username) return;
+    let stopped = false;
+    const poll = async () => {
+      try {
+        const response = await apiRequest<{ signals: CallSignal[] }>(`/calls/${encodeURIComponent(username)}/signals`);
+        if (stopped) return;
+        for (const signal of response.signals ?? []) {
+          if (signal.type === "invite") {
+            const callType = signal.payload?.callType === "video" ? "video" : "voice";
+            setActiveCall(current => current ?? { callId: signal.callId, type: callType, direction: "incoming", status: "ringing" });
+          } else if (signal.type === "answer") {
+            setActiveCall(current => current?.callId === signal.callId ? { ...current, status: "connecting" } : current);
+          } else if (signal.type === "decline" || signal.type === "hangup") {
+            setActiveCall(current => current?.callId === signal.callId ? null : current);
+            if (signal.type === "decline") Alert.alert("المكالمة", "تم رفض المكالمة.");
+          }
+        }
+      } catch {
+        // Polling is best-effort; chat remains usable when calls are unavailable.
+      }
+    };
+    void poll();
+    const timer = setInterval(() => { void poll(); }, 2000);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [username]);
+
+  async function startCall(type: "voice" | "video") {
+    if (activeCall || callBusy) return;
+    setCallBusy(true);
+    try {
+      const callId = `anter-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      await sendCallSignal("invite", callId, { callType: type });
+      setActiveCall({ callId, type, direction: "outgoing", status: "ringing" });
+    } catch (e) {
+      Alert.alert("تعذر بدء المكالمة", e instanceof Error ? e.message : "تعذر إرسال طلب المكالمة.");
+    } finally {
+      setCallBusy(false);
+    }
+  }
+
+  async function answerCall() {
+    if (!activeCall || activeCall.direction !== "incoming") return;
+    setCallBusy(true);
+    try {
+      await sendCallSignal("answer", activeCall.callId);
+      setActiveCall({ ...activeCall, status: "connecting" });
+    } catch (e) {
+      Alert.alert("المكالمة", e instanceof Error ? e.message : "تعذر قبول المكالمة.");
+    } finally {
+      setCallBusy(false);
+    }
+  }
+
+  async function endCall(decline = false) {
+    if (!activeCall) return;
+    const call = activeCall;
+    setCallBusy(true);
+    try {
+      await sendCallSignal(decline ? "decline" : "hangup", call.callId);
+      setActiveCall(null);
+    } catch (e) {
+      Alert.alert("المكالمة", e instanceof Error ? e.message : "تعذر إنهاء المكالمة.");
+    } finally {
+      setCallBusy(false);
+    }
+  }
 
   async function chooseImage() {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -229,12 +309,32 @@ export default function ChatScreen() {
     <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: 48 }}>
       <View style={{ paddingHorizontal: 16, paddingBottom: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
         <Pressable onPress={() => router.back()}><Text style={{ color: theme.colors.primary, fontSize: 16 }}>رجوع</Text></Pressable>
-        <View style={{ alignItems: "flex-end" }}>
+        <View style={{ alignItems: "flex-end", flex: 1, marginHorizontal: 10 }}>
           <Text style={{ color: theme.colors.text, fontSize: 18, fontWeight: "900" }}>{otherUser?.name || "المحادثة"}</Text>
           <Text style={{ color: otherUser?.isOnline ? theme.colors.success : theme.colors.muted, fontSize: 11 }}>{otherUser?.isOnline ? "متصل الآن" : "غير متصل"}</Text>
         </View>
+        <View style={{ flexDirection: "row", gap: 7 }}>
+          <Pressable disabled={!!activeCall || callBusy} onPress={() => void startCall("voice")} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.colors.surfaceRaised, opacity: activeCall || callBusy ? 0.45 : 1 }}>
+            <Text style={{ color: theme.colors.primary, fontWeight: "900" }}>صوت</Text>
+          </Pressable>
+          <Pressable disabled={!!activeCall || callBusy} onPress={() => void startCall("video")} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.colors.surfaceRaised, opacity: activeCall || callBusy ? 0.45 : 1 }}>
+            <Text style={{ color: theme.colors.primary, fontWeight: "900" }}>فيديو</Text>
+          </Pressable>
+        </View>
       </View>
       {!!error && <Text style={{ color: theme.colors.danger, textAlign: "right", paddingHorizontal: 16, paddingTop: 8 }}>{error}</Text>}
+      {activeCall ? <View style={{ marginHorizontal: 12, marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: theme.colors.surfaceRaised, borderWidth: 1, borderColor: theme.colors.border }}>
+        <Text style={{ color: theme.colors.text, textAlign: "right", fontWeight: "900" }}>
+          {activeCall.direction === "incoming" ? "مكالمة واردة" : "اتصال جارٍ"} · {activeCall.type === "video" ? "مرئية" : "صوتية"}
+        </Text>
+        <Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 12, marginTop: 4 }}>
+          {activeCall.status === "ringing" ? (activeCall.direction === "incoming" ? "يرغب هذا المستخدم في الاتصال بك." : "بانتظار رد الطرف الآخر...") : "تم تبادل إشارة القبول. طبقة الصوت والصورة المباشرة لم تُفعّل بعد."}
+        </Text>
+        <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
+          {activeCall.direction === "incoming" && activeCall.status === "ringing" ? <Pressable disabled={callBusy} onPress={() => void answerCall()} style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 9, backgroundColor: theme.colors.success }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>قبول</Text></Pressable> : null}
+          <Pressable disabled={callBusy} onPress={() => void endCall(activeCall.direction === "incoming" && activeCall.status === "ringing")} style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 9, backgroundColor: theme.colors.danger }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>{activeCall.direction === "incoming" && activeCall.status === "ringing" ? "رفض" : "إنهاء"}</Text></Pressable>
+        </View>
+      </View> : null}
       <FlatList style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 9 }} data={messages} keyExtractor={item => String(item.id)} refreshing={loading} onRefresh={load}
         renderItem={({ item }) => {
           const mine = item.senderId === currentUserId;
