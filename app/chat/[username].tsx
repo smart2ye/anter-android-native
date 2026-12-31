@@ -14,7 +14,8 @@ import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAu
 import { mediaDevices, RTCPeerConnection, RTCIceCandidate, RTCSessionDescription, RTCView, MediaStream } from "react-native-webrtc";
 
 type CallSignal = { id: number; callId: string; type: "invite" | "answer" | "candidate" | "decline" | "hangup"; payload: Record<string, unknown>; senderId: number; receiverId: number; createdAt: string };
-type ActiveCall = { callId: string; type: "voice" | "video"; direction: "incoming" | "outgoing"; status: "ringing" | "connecting" | "connected"; offer?: RTCSessionDescriptionInit; };
+type WebRTCDescriptionInit = ConstructorParameters<typeof RTCSessionDescription>[0];
+type ActiveCall = { callId: string; type: "voice" | "video"; direction: "incoming" | "outgoing"; status: "ringing" | "connecting" | "connected"; offer?: WebRTCDescriptionInit; };
 
 type Message = {
   id: number; senderId: number; receiverId?: number; content: string; createdAt: string;
@@ -117,17 +118,22 @@ export default function ChatScreen() {
       iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
     });
     stream.getTracks().forEach(track => peer.addTrack(track, stream));
-    peer.onicecandidate = event => {
+    const eventPeer = peer as unknown as {
+      onicecandidate: ((event: { candidate: RTCIceCandidate | null }) => void) | null;
+      ontrack: ((event: { streams?: MediaStream[] }) => void) | null;
+      onconnectionstatechange: (() => void) | null;
+    };
+    eventPeer.onicecandidate = event => {
       if (event.candidate) {
         void sendCallSignal("candidate", callId, { candidate: event.candidate.toJSON() }).catch(() => {
           Alert.alert("الاتصال", "تعذر إرسال بيانات الشبكة. تحقق من اتصال الإنترنت.");
         });
       }
     };
-    peer.ontrack = event => {
+    eventPeer.ontrack = event => {
       if (event.streams?.[0]) setRemoteStream(event.streams[0]);
     };
-    peer.onconnectionstatechange = () => {
+    eventPeer.onconnectionstatechange = () => {
       if (peer.connectionState === "connected") {
         setActiveCall(current => current?.callId === callId ? { ...current, status: "connected" } : current);
       } else if (peer.connectionState === "failed") {
@@ -148,7 +154,7 @@ export default function ChatScreen() {
   const handleCallSignal = useCallback(async (signal: CallSignal) => {
     if (signal.type === "invite") {
       const callType = signal.payload?.callType === "video" ? "video" : "voice";
-      const offer = signal.payload?.offer as RTCSessionDescriptionInit | undefined;
+      const offer = signal.payload?.offer as WebRTCDescriptionInit | undefined;
       setActiveCall(current => current ?? { callId: signal.callId, type: callType, direction: "incoming", status: "ringing", offer });
       return;
     }
@@ -164,7 +170,7 @@ export default function ChatScreen() {
       return;
     }
     if (signal.type === "answer") {
-      const answer = signal.payload?.answer as RTCSessionDescriptionInit | undefined;
+      const answer = signal.payload?.answer as WebRTCDescriptionInit | undefined;
       if (answer && peerRef.current) {
         try {
           await peerRef.current.setRemoteDescription(new RTCSessionDescription(answer));
