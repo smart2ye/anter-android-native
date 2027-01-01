@@ -62,6 +62,28 @@ const labels: Record<string, string> = {
   account_restored: "تمت استعادة حسابك",
 };
 
+const SYSTEM_ACTIONS = new Set([
+  "early_member",
+  "early_member_revoked",
+  "verification_approved",
+  "verification_rejected",
+  "report_resolved",
+  "report_rejected",
+  "story_issue_fixed",
+  "terms_update",
+  "video_lost",
+  "username_suggestion",
+  "content_under_review",
+  "content_restored",
+  "content_removed",
+  "warning",
+  "suspended",
+  "banned",
+  "unbanned",
+  "account_restored",
+  "founder_post",
+]);
+
 function relativeTime(value: string) {
   const timestamp = new Date(value).getTime();
   if (!Number.isFinite(timestamp)) return "";
@@ -129,14 +151,15 @@ export default function NotificationsScreen() {
   function confirmRemove(item: Item) {
     Alert.alert("حذف الإشعار", "هل تريد حذف هذا الإشعار؟", [
       { text: "إلغاء", style: "cancel" },
-      { text: "حذف", style: "destructive", onPress: () => void removeItem(item.id) },
+      { text: "حذف", style: "destructive", onPress: () => void removeItem(item) },
     ]);
   }
 
-  async function removeItem(id: number) {
+  async function removeItem(item: Item) {
     try {
-      await apiRequest("/notifications/" + id, { method: "DELETE" });
-      setItems(old => old.filter(x => x.id !== id));
+      await apiRequest("/notifications/" + item.id, { method: "DELETE" });
+      setItems(old => old.filter(x => x.id !== item.id));
+      if (!item.isRead) setUnread(u => Math.max(0, u - 1));
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر حذف الإشعار.");
     }
@@ -169,6 +192,7 @@ export default function NotificationsScreen() {
             ? (item.actor.avatar.startsWith("http") ? item.actor.avatar : API_ORIGIN + item.actor.avatar)
             : "";
           const label = labels[item.action] || "لديك إشعار جديد";
+          const isSystem = SYSTEM_ACTIONS.has(item.action);
 
           return (
             <View style={{
@@ -198,7 +222,13 @@ export default function NotificationsScreen() {
                 </View>
                 <View style={{ flex: 1, marginRight: 11 }}>
                   <Text style={{ color: theme.colors.text, textAlign: "right", lineHeight: 22 }}>
-                    <Text style={{ fontWeight: "900" }}>{item.actor.name} </Text>{label}
+                    {isSystem ? (
+                      <Text style={{ fontWeight: "800" }}>{label}</Text>
+                    ) : (
+                      <>
+                        <Text style={{ fontWeight: "900" }}>{item.actor.name} </Text>{label}
+                      </>
+                    )}
                   </Text>
                   <Text style={{ color: theme.colors.muted, textAlign: "right", fontSize: 11, marginTop: 4 }}>
                     {relativeTime(item.createdAt)}
