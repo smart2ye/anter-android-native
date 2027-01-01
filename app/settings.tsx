@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
 import { AppText as Text } from "@/src/components/AppText";
 import { useFocusEffect, router } from "expo-router";
@@ -12,6 +12,9 @@ type Blocked={id:number;username:string;name:string};
 const colors=theme.colors;
 export default function SettingsScreen(){
  const [privacy,setPrivacy]=useState<Privacy>({profileVisibility:"public",wallVisibility:"public",hideFollowers:false,showOnlineStatus:true,messagePrivacy:"everyone",mentionPrivacy:"followers_only"});
+ const privacyRef=useRef(privacy);
+ const confirmedPrivacyRef=useRef(privacy);
+ const updateQueueRef=useRef<Promise<void>>(Promise.resolve());
  const [devices,setDevices]=useState<Device[]>([]);
  const [blocked,setBlocked]=useState<Blocked[]>([]);
  const [currentPassword,setCurrentPassword]=useState("");
@@ -22,20 +25,42 @@ export default function SettingsScreen(){
  const load=useCallback(async()=>{
   setLoading(true);setError("");
   try{
-   const [p,d,b]=await Promise.all([
+   const results=await Promise.allSettled([
     apiRequest<Privacy>("/settings"),
     apiRequest<{devices:Device[]}>("/devices"),
     apiRequest<{blocked:Blocked[]}>("/blocked-users")
    ]);
-   setPrivacy(p);setDevices(d.devices||[]);setBlocked(b.blocked||[]);
+   const [privacyResult,devicesResult,blockedResult]=results;
+   if(privacyResult.status==="fulfilled"){
+    privacyRef.current=privacyResult.value;
+    confirmedPrivacyRef.current=privacyResult.value;
+    setPrivacy(privacyResult.value);
+   }
+   if(devicesResult.status==="fulfilled")setDevices(devicesResult.value.devices||[]);
+   if(blockedResult.status==="fulfilled")setBlocked(blockedResult.value.blocked||[]);
+   const failures=results.filter(result=>result.status==="rejected");
+   if(failures.length)setError("تعذر تحميل بعض أقسام الإعدادات. يمكنك إعادة فتح الصفحة للمحاولة.");
   }catch(e){setError(e instanceof Error?e.message:"تعذر تحميل الإعدادات.");}
   finally{setLoading(false);}
  },[]);
  useFocusEffect(useCallback(()=>{void load();},[load]));
  async function update<K extends keyof Privacy>(key:K,value:Privacy[K]){
-  const next={...privacy,[key]:value};setPrivacy(next);
-  try{await apiRequest("/settings",{method:"POST",body:JSON.stringify({[key]:value})});}
-  catch(e){setPrivacy(privacy);Alert.alert("الإعدادات",e instanceof Error?e.message:"تعذر حفظ الإعداد.");}
+  const next={...privacyRef.current,[key]:value};
+  privacyRef.current=next;
+  setPrivacy(next);
+  const operation=updateQueueRef.current.then(async()=>{
+   try{
+    await apiRequest("/settings",{method:"POST",body:JSON.stringify({[key]:value})});
+    confirmedPrivacyRef.current={...confirmedPrivacyRef.current,[key]:value};
+   }catch(e){
+    const rolledBack={...privacyRef.current,[key]:confirmedPrivacyRef.current[key]};
+    privacyRef.current=rolledBack;
+    setPrivacy(rolledBack);
+    Alert.alert("الإعدادات",e instanceof Error?e.message:"تعذر حفظ الإعداد.");
+   }
+  });
+  updateQueueRef.current=operation.catch(()=>undefined);
+  await operation;
  }
  async function revoke(id:number){
   try{await apiRequest("/devices/"+id,{method:"DELETE"});setDevices(old=>old.filter(x=>x.id!==id));}
