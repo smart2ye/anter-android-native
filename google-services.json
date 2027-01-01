@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "265088167559",
+    "project_id": "anter-1",
+    "storage_bucket": "anter-1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:265088167559:android:c80874420607d4f5611222",
+        "android_client_info": {
+          "package_name": "com.smart2ye.anter"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDZd1S1HylugL8XEaqXgWBIXqQPQb0lbI0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
