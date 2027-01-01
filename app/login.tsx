@@ -4,6 +4,7 @@ import { AppText as Text } from "@/src/components/AppText";
 import { router } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { session } from "@/src/lib/session";
+import { registerPushDevice } from "@/src/lib/push";
 import { theme } from "@/src/theme";
 
 type LoginResponse = { accessToken: string; user: { username: string } };
@@ -28,6 +29,7 @@ export default function LoginScreen() {
         body: JSON.stringify({ identifier: identifier.trim(), password, deviceName: "ANTER Android" }),
       });
       await session.saveToken(result.accessToken);
+      void registerPushDevice();
       router.replace("/(tabs)");
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر تسجيل الدخول.");
