@@ -23,7 +23,8 @@
       "adaptiveIcon": {
         "foregroundImage": "assets/anter-icon.png",
         "backgroundColor": "#031E64"
-      }
+      },
+      "googleServicesFile": "./google-services.json"
     },
     "plugins": [
       [
