@@ -4,6 +4,7 @@ import { AppText as Text } from "@/src/components/AppText";
 import { router } from "expo-router";
 import { apiRequest } from "@/src/lib/api";
 import { session } from "@/src/lib/session";
+import { registerPushDevice } from "@/src/lib/push";
 import { theme } from "@/src/theme";
 
 export default function RegisterScreen() {
@@ -28,6 +29,7 @@ export default function RegisterScreen() {
     try {
       const result=await apiRequest<{accessToken:string}>("/auth/register",{method:"POST",authenticated:false,body:JSON.stringify({name:name.trim(),countryCode,phone:phone.trim(),email:email.trim(),password,ref:ref.trim(),termsAccepted,deviceName:"ANTER Android"})});
       await session.saveToken(result.accessToken);
+      void registerPushDevice();
       router.replace("/(tabs)");
     } catch(e) { setError(e instanceof Error?e.message:"تعذر إنشاء الحساب."); }
     finally { setBusy(false); }
